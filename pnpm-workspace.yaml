@@ -15,10 +15,13 @@ onlyBuiltDependencies:
 overrides:
   fast-uri: ^3.1.2
   ip-address: ^10.1.1
+  # The SDK spawns stdio subprocesses through cross-spawn, which we never use
+  # (we are the server), but keep it on a patched 7.x anyway.
+  cross-spawn: ^7.1.0
   # cheerio pulls undici ^7.19.0 for its fromURL() helper. We only ever call
   # cheerio.load() on strings we already fetched ourselves, so none of these
   # advisories is reachable from this codebase — but 12 open alerts on the
   # default branch is noise that hides the next real one. Keep this at the
   # newest 7.x (still inside cheerio's range): 7.29.0 cleared the first batch,
-  # then ten more advisories landed against < 7.29.1.
-  undici: ^7.30.0
+  # then ten more advisories landed against < 7.29.1, and eight against < 7.30.1.
+  undici: ^7.30.1
