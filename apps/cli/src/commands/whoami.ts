@@ -37,16 +37,18 @@ export async function runWhoami(args: WhoamiCommandArgs = {}): Promise<void> {
 
   const client = new AulaClient({ tokens: record.tokens, http });
   try {
-    const [profilesData, contextData, consents] = await Promise.all([
+    const [profilesData, contextData] = await Promise.all([
       client.getProfilesByLogin(),
       client.getProfileContext('guardian').catch((e: unknown) => {
         return { _error: (e as Error).message } as const;
       }),
-      // Only for the per-source child check below (#150); never fatal.
-      client
-        .rawRequest('consents.getConsentResponses', { returnOnlyPendingConsentResponses: 'false' })
-        .catch(() => undefined),
     ]);
+    // Only for the per-source child check below (#150); never fatal. Sent
+    // after getProfileContext because consents.getConsentResponses answers
+    // 403 until the guardian profile is activated for this token.
+    const consents = await client
+      .rawRequest('consents.getConsentResponses', { returnOnlyPendingConsentResponses: 'false' })
+      .catch(() => undefined);
     const guardianUserIdRaw =
       typeof contextData === 'object' && contextData !== null && '_error' in contextData
         ? null
