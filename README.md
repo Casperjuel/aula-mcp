@@ -377,7 +377,7 @@ Komplet hjælp med eksempler: `pnpm aula --help`
 | `AULA_MCP_RAW=1` | off | Aktiverer `aula.raw_request` escape-hatch-toolet. |
 | `AULA_MCP_WRITE=1` | off | Aktiverer skrive-tools (`aula.presence.set_template` — sæt komme/gå-tider). Serveren er read-only uden den. |
 | `AULA_MCP_LOG=1` | off | Verbose console-logs fra auth/client-lagene (samme redaktion som wire-transcripts). |
-| `AULA_MCP_TRACE_FILE` | off | Sti til en JSONL-wire-trace: hvert HTTP-kald serveren laver skrives som én renset linje (samme redaktion som `aula login --debug`). Filen oprettes `0600` (en eksisterende fil strammes til `0600`) og roteres ikke. En sti, der ikke kan skrives, stopper opstarten. Kun HTTP-serveren (`/mcp`, `/sse`); stdio-serveren ignorerer variablen. |
+| `AULA_MCP_TRACE_FILE` | off | Sti til en JSONL-wire-trace: hvert HTTP-kald serveren laver skrives som én linje, hvor tokens og session-id'er er fjernet (samme redaktion som `aula login --debug`). **Indholdet fjernes ikke:** beskeder, opslag og børnenes data står i klartekst i filen, ukrypteret, også når token-lageret er krypteret. Brug den kun til fejlsøgning, slå den fra igen og slet filen bagefter. Filen oprettes `0600` (en eksisterende fil strammes til `0600`) og roteres ikke. En sti, der ikke kan skrives, stopper opstarten. Kun HTTP-serveren (`/mcp`, `/sse`); stdio-serveren ignorerer variablen. |
 | `AULA_MCP_ALLOW_REMOTE=1` | off | Tillader at binde til ikke-loopback adresser (fx bag en reverse proxy). |
 
 ### Wire-transcripts

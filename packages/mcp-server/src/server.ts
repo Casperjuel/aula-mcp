@@ -75,7 +75,16 @@ try {
   );
   process.exit(2);
 }
-if (httpTracer) logger.info('aula-mcp.trace_file.enabled', { path: TRACE_FILE_PATH });
+if (httpTracer) {
+  logger.info('aula-mcp.trace_file.enabled', { path: TRACE_FILE_PATH });
+  // Always on stderr, not only with AULA_MCP_LOG: the trace redacts
+  // credentials but keeps every response body, so it is a plaintext copy of
+  // messages and children's data that must not be left on by accident.
+  process.stderr.write(
+    `AULA_MCP_TRACE_FILE is on: ${TRACE_FILE_PATH} receives full Aula responses ` +
+      "(messages, children's data) in plaintext. Unset it and delete the file when done.\n",
+  );
+}
 
 // One AulaContext for every session on both transports. A context owns the
 // token refresh (de-duplicated per context), the AulaClient and its caches;
