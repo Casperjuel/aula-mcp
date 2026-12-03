@@ -29,6 +29,9 @@
  *                               as `aula login --debug`). Off by default; an
  *                               unusable path refuses to start. HTTP server
  *                               only; server-stdio.ts ignores it.
+ *   AULA_MCP_TOKEN            — shared secret required on /mcp and /sse, as
+ *                               `Authorization: Bearer <token>` or `?token=`.
+ *                               Unset = no auth (fine on loopback only).
  *   AULA_MCP_ALLOW_REMOTE=1   — allow binding to non-loopback addresses (refuses
  *                               by default; the server is single-user and any
  *                               peer with /mcp access can drive your tokens)
@@ -50,9 +53,10 @@
 
 import { consoleLogger, silentLogger } from '@aula-mcp/aula-auth';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { AulaContext } from './aula-context.ts';
+import { isMcpRequestAuthorized, resolveMcpToken } from './mcp-auth.ts';
 import { createMcpApp, type McpApp } from './setup.ts';
 import { createSetupApp } from './setup-ui.ts';
 import { HonoSseTransport } from './sse-transport.ts';
@@ -173,6 +177,18 @@ httpSweeper.unref?.();
 const app = new Hono();
 
 app.get('/healthz', (c) => c.json({ ok: true, name: 'aula-mcp' }));
+
+// Optional shared secret. /messages is deliberately left out: it is addressed
+// by the random sessionId only an authenticated /sse caller receives.
+const MCP_TOKEN = resolveMcpToken(process.env);
+const requireToken: MiddlewareHandler = async (c, next) => {
+  if (!isMcpRequestAuthorized(c.req.raw, MCP_TOKEN)) {
+    return c.json({ error: 'unauthorized' }, 401);
+  }
+  await next();
+};
+app.use('/mcp', requireToken);
+app.use('/sse', requireToken);
 
 async function handleMcp(request: Request): Promise<Response> {
   const sessionId = request.headers.get('mcp-session-id');
@@ -445,7 +461,13 @@ if (process.env.AULA_MCP_KEEPALIVE !== '0') {
   startTokenKeepAlive({ context: aulaContext, logger });
 }
 
-logger.info('aula-mcp.listening', { host: HOST, port: PORT });
+if (!MCP_TOKEN && !['127.0.0.1', '::1', 'localhost'].includes(HOST)) {
+  process.stderr.write(
+    'WARNING: aula-mcp is reachable from the network without AULA_MCP_TOKEN —\n' +
+      "anyone who can reach this port can read your children's Aula data.\n",
+  );
+}
+logger.info('aula-mcp.listening', { host: HOST, port: PORT, auth: MCP_TOKEN ? 'token' : 'none' });
 process.stdout.write(`aula-mcp listening on http://${HOST}:${PORT}/mcp (healthz at /healthz)\n`);
 
 const server = Bun.serve({

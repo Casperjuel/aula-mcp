@@ -8,11 +8,13 @@ OPTIONS_FILE=/data/options.json
 
 if [ -f "$OPTIONS_FILE" ]; then
   AULA_MCP_KEY="$(jq -r '.aula_mcp_key // empty' "$OPTIONS_FILE")"
+  AULA_MCP_TOKEN="$(jq -r '.mcp_token // empty' "$OPTIONS_FILE")"
   LOG="$(jq -r '.log // false' "$OPTIONS_FILE")"
   ALLOW_REMOTE="$(jq -r '.allow_remote // true' "$OPTIONS_FILE")"
 else
   # Running outside Supervisor (e.g. local docker test). Fall back to env.
   AULA_MCP_KEY="${AULA_MCP_KEY:-}"
+  AULA_MCP_TOKEN="${AULA_MCP_TOKEN:-}"
   LOG="${LOG:-false}"
   ALLOW_REMOTE="${ALLOW_REMOTE:-true}"
 fi
@@ -50,6 +52,11 @@ fi
 
 if [ -n "$AULA_MCP_KEY" ]; then
   export AULA_MCP_KEY
+fi
+
+# Shared secret for :7878. HA's MCP integration passes it as ?token= in the URL.
+if [ -n "$AULA_MCP_TOKEN" ]; then
+  export AULA_MCP_TOKEN
 fi
 
 cd /app
