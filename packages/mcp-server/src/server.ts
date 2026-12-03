@@ -43,6 +43,9 @@
  *   AULA_MCP_INGRESS_PORT     — if set, also boots the in-addon setup/login UI
  *                               on this port (bound to 0.0.0.0 for HA Ingress).
  *                               Default unset; the HA addon sets it to 8099.
+ *   AULA_MCP_INGRESS_ALLOW_IPS — comma-separated peer IPs allowed to reach the
+ *                               setup UI. The HA addon sets it to Supervisor's
+ *                               Ingress proxy (172.30.32.2). Unset = any peer.
  */
 
 import { consoleLogger, silentLogger } from '@aula-mcp/aula-auth';
@@ -469,6 +472,15 @@ if (INGRESS_PORT_RAW) {
     process.exit(2);
   }
   const setupApp = createSetupApp({ logger });
+  // The setup UI can log out or replace the stored Aula session, so only the
+  // Ingress proxy should reach it. Other add-on containers on the Supervisor
+  // network can connect to 8099 directly, bypassing HA's login. The add-on sets
+  // AULA_MCP_INGRESS_ALLOW_IPS to Supervisor's Ingress address (172.30.32.2);
+  // when unset, any peer is allowed (local docker testing).
+  const ingressAllow = (process.env.AULA_MCP_INGRESS_ALLOW_IPS ?? '')
+    .split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean);
   setupServer = Bun.serve({
     port: ingressPort,
     // HA Ingress proxies from the Supervisor host *to* this port, so bind on
@@ -479,7 +491,16 @@ if (INGRESS_PORT_RAW) {
     // progress over SSE, and Bun's 10 s default closes it mid-flow. The
     // browser loses the QR refreshes and the login never completes.
     idleTimeout: 240,
-    fetch: setupApp.fetch,
+    fetch: (req, srv) => {
+      if (ingressAllow.length > 0) {
+        const peer = srv.requestIP(req)?.address.replace(/^::ffff:/, '');
+        if (!peer || !ingressAllow.includes(peer)) {
+          logger.warn('aula-mcp.setup_ui.rejected_peer', { peer: peer ?? 'unknown' });
+          return new Response('Forbidden', { status: 403 });
+        }
+      }
+      return setupApp.fetch(req);
+    },
   });
   logger.info('aula-mcp.setup_ui.listening', { port: ingressPort });
   process.stdout.write(

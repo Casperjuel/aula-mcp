@@ -39,6 +39,10 @@ fi
 # Boot the in-addon setup/login UI on the port HA Ingress proxies to.
 # config.yaml's `ingress_port` MUST stay in sync with this value.
 export AULA_MCP_INGRESS_PORT=8099
+# Only Supervisor's Ingress proxy may reach the setup UI. Without this, other
+# add-on containers on the hassio network could hit :8099 directly — skipping
+# HA's own login — and log the add-on out or read the stored MitID username.
+export AULA_MCP_INGRESS_ALLOW_IPS="172.30.32.2"
 
 if [ "$LOG" = "true" ]; then
   export AULA_MCP_LOG=1
