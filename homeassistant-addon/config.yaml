@@ -1,5 +1,5 @@
 name: aula-mcp
-version: "1.0.4"
+version: "1.0.5"
 slug: aula_mcp
 description: >-
   MCP server for the Danish school platform Aula. Exposes aula.discover,
@@ -40,9 +40,11 @@ panel_icon: mdi:school
 panel_title: aula-mcp
 options:
   aula_mcp_key: ""
+  mcp_token: ""
   log: false
   allow_remote: true
 schema:
   aula_mcp_key: "password?"
+  mcp_token: "password?"
   log: bool
   allow_remote: bool

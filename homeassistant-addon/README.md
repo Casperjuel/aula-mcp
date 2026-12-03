@@ -57,6 +57,7 @@ In the add-on's Configuration tab:
 | Option | Default | Notes |
 | --- | --- | --- |
 | `aula_mcp_key` | `""` | Encryption key for the token store. Leave empty unless you set one when exporting tokens. |
+| `mcp_token` | `""` | **Recommended.** A long random password for port 7878. When set, add `?token=<value>` to the URL in HA's MCP integration. Empty = anyone on your network can read your children's Aula data. |
 | `log` | `false` | Verbose logs (auth flow, HTTP calls). Useful when something's stuck. |
 | `allow_remote` | `true` | Bind to `0.0.0.0` so HA + other LAN devices can reach the server. Disable only if you front the addon with Ingress / reverse proxy. |
 
@@ -65,7 +66,10 @@ Start the add-on. Check the log — should see `aula-mcp listening on http://0.0
 ## Connect HA's MCP client
 
 1. Settings → Devices & Services → Add Integration → **Model Context Protocol**.
-2. **SSE Server URL:** `http://homeassistant.local:7878/sse` (or `http://<container-host>:7878/sse` if HA isn't on `homeassistant.local`).
+2. **SSE Server URL:** `http://homeassistant.local:7878/sse?token=<mcp_token>`
+   (drop `?token=…` if you left `mcp_token` empty; use `http://<container-host>:7878/…`
+   if HA isn't on `homeassistant.local`). Generate a token with e.g.
+   `openssl rand -hex 24`.
 3. Save. HA discovers the tool surface and exposes it to whatever
    conversation agent you've configured (Settings → Voice assistants).
 
@@ -116,10 +120,10 @@ the add-on from its page.
 
 ## Limitations
 
-- **No OAuth on the MCP endpoint yet.** The server is single-user — anyone
-  with LAN access to `:7878` can drive your Aula tokens. Inside a household
-  on a trusted LAN this is generally fine; if your network has untrusted
-  peers, set `allow_remote: false` and front the add-on with HA Ingress.
+- **Set `mcp_token`.** Without it, anyone with LAN access to `:7878` can read
+  your children's Aula data. With it, the token sits in the integration's URL,
+  so treat that URL as a password. There is no per-user login; the server is
+  single-user.
 - **Re-login needs your phone.** The add-on refreshes the Aula session in the
   background, but if it lapses (e.g. the add-on was stopped for a long time),
   log in again from the sidebar panel with the MitID app.
