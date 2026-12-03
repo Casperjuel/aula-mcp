@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.7.0](https://github.com/Casperjuel/aula-mcp/compare/v1.6.2...v1.7.0) (2026-12-03)
+
+
+### Features
+
+* **aula-auth:** log in via "MitID for privat organisation" with --idp private-organisation ([#134](https://github.com/Casperjuel/aula-mcp/issues/134)) ([e9dea8f](https://github.com/Casperjuel/aula-mcp/commit/e9dea8f57b5b79505d426d9bbf6eb1a04cf70781))
+* **aula-client:** add getFamilyInstitutionProfileIds() ([#156](https://github.com/Casperjuel/aula-mcp/issues/156)) ([f5700b6](https://github.com/Casperjuel/aula-mcp/commit/f5700b64d7961353a6e57942cb709176428fb218))
+* **aula-client:** add webUrl to threads, posts and shared-post notifications ([#158](https://github.com/Casperjuel/aula-mcp/issues/158)) ([684f4d1](https://github.com/Casperjuel/aula-mcp/commit/684f4d1baeb5975f035eb3054e9cd697b8e53df7))
+* **aula-client:** type getNotifications() as a discriminated union ([#157](https://github.com/Casperjuel/aula-mcp/issues/157)) ([301a208](https://github.com/Casperjuel/aula-mcp/commit/301a208aae3a3cadfa75ea0f394d8d5dd584f36d))
+* **cli:** show which Aula endpoints list each child in aula whoami ([#155](https://github.com/Casperjuel/aula-mcp/issues/155)) ([4eeb20c](https://github.com/Casperjuel/aula-mcp/commit/4eeb20ce35383cf23b3e25220af04121f112bd44))
+* **discover:** tell the agent timetable (skoleskema) from weekly letter (ugeplan/ugebrev) ([#138](https://github.com/Casperjuel/aula-mcp/issues/138)) ([c240b5b](https://github.com/Casperjuel/aula-mcp/commit/c240b5b9ce79a7d88bee9fe6898a567908ed71e9))
+* **mcp-server:** add aula.groups.list and aula.contacts.list tools ([#145](https://github.com/Casperjuel/aula-mcp/issues/145)) ([5c64e98](https://github.com/Casperjuel/aula-mcp/commit/5c64e98eaba98288770650f8cafe1636facf01d2))
+* **mcp-server:** add aula.messages.reply behind AULA_MCP_WRITE ([#148](https://github.com/Casperjuel/aula-mcp/issues/148)) ([0a613c6](https://github.com/Casperjuel/aula-mcp/commit/0a613c67cf1beeaebda9b4d3b77e21e540e5bd46))
+* **mcp-server:** include newest message in aula.messages.list_threads ([#147](https://github.com/Casperjuel/aula-mcp/issues/147)) ([90ecd3e](https://github.com/Casperjuel/aula-mcp/commit/90ecd3e31a3e87779b0023e772869a3648d096a8))
+* **mcp-server:** opt-in AULA_MCP_TRACE_FILE wire trace ([#169](https://github.com/Casperjuel/aula-mcp/issues/169)) ([0e6c414](https://github.com/Casperjuel/aula-mcp/commit/0e6c414952ef298cab64baa87e5526823262a67a))
+* **mcp-server:** renew access token in the background ([#146](https://github.com/Casperjuel/aula-mcp/issues/146)) ([b521a6f](https://github.com/Casperjuel/aula-mcp/commit/b521a6fad251fed6f18956ec0242fa5d28747028))
+* **mcp-server:** structured read failures for message threads ([#149](https://github.com/Casperjuel/aula-mcp/issues/149)) ([b23935b](https://github.com/Casperjuel/aula-mcp/commit/b23935b4822f5305a50b48200de839439579ce28))
+
+
+### Bug Fixes
+
+* **aula-auth:** report Aula maintenance instead of "unexpected host" / "status 302" ([#154](https://github.com/Casperjuel/aula-mcp/issues/154)) ([27dbc00](https://github.com/Casperjuel/aula-mcp/commit/27dbc00df05d47ab15fc249865206dbd40779603)), closes [#139](https://github.com/Casperjuel/aula-mcp/issues/139)
+* **aula-client:** set the profile context before messaging, posts and notifications GETs ([#135](https://github.com/Casperjuel/aula-mcp/issues/135)) ([a488bbc](https://github.com/Casperjuel/aula-mcp/commit/a488bbc00875a942cc48a3e856558d46523f12d8))
+* **cli:** write login-log.jsonl with mode 0600 ([#137](https://github.com/Casperjuel/aula-mcp/issues/137)) ([3cb2a94](https://github.com/Casperjuel/aula-mcp/commit/3cb2a947990a440280d21c9e034d7bed3cd0f29b))
+* **mcp-server:** apply the contacts page's consent rules to aula.contacts.list ([#170](https://github.com/Casperjuel/aula-mcp/issues/170)) ([356a57a](https://github.com/Casperjuel/aula-mcp/commit/356a57a3d68c391614f9fbabef64ede3ca388844))
+* **mcp-server:** rebuild widget manager and guardian cache after token refresh ([#168](https://github.com/Casperjuel/aula-mcp/issues/168)) ([f6ccf43](https://github.com/Casperjuel/aula-mcp/commit/f6ccf43ac98879583f78513de7b41651b7c88db6)), closes [#164](https://github.com/Casperjuel/aula-mcp/issues/164)
+* **mcp-server:** share one AulaContext across MCP sessions ([#136](https://github.com/Casperjuel/aula-mcp/issues/136)) ([7c45e00](https://github.com/Casperjuel/aula-mcp/commit/7c45e00bc29e951b6c5fd3c3dac320a9611ac191))
+
 ## [1.6.2](https://github.com/Casperjuel/aula-mcp/compare/v1.6.1...v1.6.2) (2026-10-18)
 
 
