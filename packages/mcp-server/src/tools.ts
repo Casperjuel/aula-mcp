@@ -20,7 +20,7 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { AulaContext } from './aula-context.ts';
-import { resolveCalendarRange } from './calendar-range.ts';
+import { resolveCalendarRange, toCopenhagenIso } from './calendar-range.ts';
 import { GATED_CONTACT_FILTERS, gateContactList } from './contact-gate.ts';
 import { buildDiscoverManifest } from './discover.ts';
 
@@ -777,7 +777,9 @@ export function registerTools(server: McpServer, context: AulaContext): void {
         'Call aula.discover first and pass children[].id as profileIds. ' +
         'Pass `range` for a preset window (today/tomorrow/this_week/next_week) ' +
         'OR `start`+`end` for a specific window. Timestamps are formatted as Aula ' +
-        'expects: "YYYY-MM-DD HH:MM:SS.0000+ZZZZ". Aula uses Europe/Copenhagen.',
+        'expects: "YYYY-MM-DD HH:MM:SS.0000+ZZZZ". Aula uses Europe/Copenhagen. Returned ' +
+        'startDateTime/endDateTime are converted to Europe/Copenhagen local time (with offset); ' +
+        'read the time as shown.',
       inputSchema: {
         profileIds: z
           .array(z.number().int().positive())
@@ -810,7 +812,15 @@ export function registerTools(server: McpServer, context: AulaContext): void {
         end,
         ...(args.resourceIds ? { resourceIds: args.resourceIds } : {}),
       });
-      return jsonContent(events);
+      // Aula returns these in UTC; agents read the wall-clock part and report
+      // lessons 1–2 hours early. Re-express them in Copenhagen time (#126).
+      return jsonContent(
+        events.map((e) => ({
+          ...e,
+          startDateTime: toCopenhagenIso(e.startDateTime),
+          endDateTime: toCopenhagenIso(e.endDateTime),
+        })),
+      );
     },
   );
 

@@ -5,6 +5,7 @@ import {
   resolveCalendarRange,
   startOfDayCopenhagen,
   startOfWeekMondayCopenhagen,
+  toCopenhagenIso,
 } from './calendar-range.ts';
 
 // Pin a Tuesday in spring to exercise CET (+0200) and the in-week math.
@@ -118,5 +119,26 @@ describe('resolveCalendarRange', () => {
     const r = resolveCalendarRange('this_week', sunday);
     expect(r.start).toBe('2026-05-04 00:00:00.0000+0200');
     expect(r.end).toBe('2026-05-11 00:00:00.0000+0200');
+  });
+});
+
+describe('toCopenhagenIso', () => {
+  test('winter UTC time becomes CET wall-clock', () => {
+    expect(toCopenhagenIso('2026-12-03T08:00:00+00:00')).toBe('2026-12-03T09:00:00+01:00');
+  });
+  test('summer UTC time becomes CEST wall-clock', () => {
+    expect(toCopenhagenIso('2026-05-05T06:15:00+00:00')).toBe('2026-05-05T08:15:00+02:00');
+  });
+  test('already-local values keep the same instant and reading', () => {
+    expect(toCopenhagenIso('2026-12-03T09:00:00+01:00')).toBe('2026-12-03T09:00:00+01:00');
+  });
+  test('Aula space-separated format with fractional seconds', () => {
+    expect(toCopenhagenIso('2026-12-03 08:00:00.0000+00:00')).toBe('2026-12-03T09:00:00+01:00');
+  });
+  test('crossing midnight moves the date', () => {
+    expect(toCopenhagenIso('2026-12-03T23:30:00Z')).toBe('2026-12-04T00:30:00+01:00');
+  });
+  test('unparseable values pass through', () => {
+    expect(toCopenhagenIso('not a date')).toBe('not a date');
   });
 });
