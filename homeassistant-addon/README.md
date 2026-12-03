@@ -15,7 +15,7 @@ etc.) gets every `aula.*` tool — including for voice queries like
 1. **Click the badge above** (or manually: Settings → Add-ons → Add-on Store
    → ⋮ (top-right) → Repositories → paste `https://github.com/Casperjuel/aula-mcp`).
 2. **Install the `aula-mcp` add-on** from the now-visible repository.
-3. **Don't start it yet** — first transfer your Aula tokens (next section).
+3. Start it and log in from the add-on's sidebar panel (next section).
 
 ## First-time: log in via the add-on's web UI
 
@@ -66,9 +66,37 @@ Start the add-on. Check the log — should see `aula-mcp listening on http://0.0
 
 1. Settings → Devices & Services → Add Integration → **Model Context Protocol**.
 2. **SSE Server URL:** `http://homeassistant.local:7878/sse` (or `http://<container-host>:7878/sse` if HA isn't on `homeassistant.local`).
-3. Save. HA discovers the tool surface (`aula.discover`, `aula.ugeplan.*`,
-   `aula.lektier.easyiq`, `aula.messages.*`, …) and exposes it to whatever
+3. Save. HA discovers the tool surface and exposes it to whatever
    conversation agent you've configured (Settings → Voice assistants).
+
+## What it exposes in Home Assistant
+
+The add-on is an MCP **server**, not an HA integration. It creates **no
+entities, sensors, events, services or dashboard cards**. HA sees it in two
+places only:
+
+- **Sidebar panel** (Ingress, `mdi:school`): the login page — status, MitID
+  QR login, identity picker, log out. Reachable only through HA's Ingress proxy.
+- **MCP tools** for your conversation agent, via HA's `mcp` integration
+  (port 7878, `/sse` or `/mcp`). All read-only by default:
+
+| Tool | What it reads |
+| --- | --- |
+| `aula.discover` | Children, institutions, which widgets are available — call first |
+| `aula.profiles.list` | Guardian + children profiles |
+| `aula.presence.today`, `aula.presence.templates` | Check-in status, pickup/attendance plans |
+| `aula.calendar.events` | Calendar events in a date range |
+| `aula.notifications.list` | Aula notifications |
+| `aula.groups.list`, `aula.contacts.list` | Groups and contact lists (contacts respect Aula's consent settings) |
+| `aula.posts.list`, `aula.posts.get_attachment` | Posts and their attachments |
+| `aula.messages.list_threads`, `aula.messages.get_thread`, `aula.messages.get_attachment` | Messages (reading does not mark them read in Aula) |
+| `aula.ugeplan.easyiq`, `aula.ugeplan.meebook`, `aula.ugeplan.easyiq_skoleportal` | Week plans from the school's widget provider |
+| `aula.lektier.easyiq`, `aula.opgaver.minuddannelse`, `aula.ugebrev.minuddannelse` | Homework, assignments, week letters |
+| `aula.huskelisten.systematic` | Homework reminders from Systematic |
+
+Write tools (`aula.presence.set_template`, `aula.presence.report_sick`,
+`aula.messages.mark_read`, `aula.messages.reply`) need `AULA_MCP_WRITE=1` and
+are **not available in the add-on** — it has no option to turn them on.
 
 ## Verify
 
@@ -81,8 +109,10 @@ The LLM should call `aula.discover` once, then a ugeplan-tool. If you see
 
 ## Update
 
-The add-on tracks `main` for now (no per-version published images). Re-install
-the add-on to rebuild against the latest commit.
+The add-on builds from `main` (no per-version published images). When a new
+add-on version is released, HA offers the update and rebuilds the image from
+the latest `main`. To pick up newer commits between add-on versions, rebuild
+the add-on from its page.
 
 ## Limitations
 
@@ -90,9 +120,9 @@ the add-on to rebuild against the latest commit.
   with LAN access to `:7878` can drive your Aula tokens. Inside a household
   on a trusted LAN this is generally fine; if your network has untrusted
   peers, set `allow_remote: false` and front the add-on with HA Ingress.
-- **MitID re-login still happens on a workstation.** When your Aula refresh
-  token expires (Aula rotates aggressively), re-run `pnpm aula login` + `pnpm
-  aula tokens export` and recopy the bundle. There's no headless re-login flow.
+- **Re-login needs your phone.** The add-on refreshes the Aula session in the
+  background, but if it lapses (e.g. the add-on was stopped for a long time),
+  log in again from the sidebar panel with the MitID app.
 - **One arch image per build.** Pre-built multi-arch images aren't published;
   Supervisor builds the image locally on install. First start can take a
   minute or two on a Raspberry Pi.
