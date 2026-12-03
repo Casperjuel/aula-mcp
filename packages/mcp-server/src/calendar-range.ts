@@ -143,3 +143,24 @@ export function aulaTs(d: Date): string {
   const hh = String(Math.abs(offsetH)).padStart(2, '0');
   return `${get('year')}-${get('month')}-${get('day')} ${hourPart}:${get('minute')}:${get('second')}.0000${sign}${hh}00`;
 }
+
+/**
+ * Re-express an Aula timestamp in Europe/Copenhagen wall-clock time with its
+ * offset, e.g. `2026-12-03T08:00:00+00:00` → `2026-12-03T09:00:00+01:00`.
+ * Aula's calendar returns lesson times in UTC; agents read the wall-clock
+ * part and report lessons 1–2 hours early. Same instant, local reading.
+ * Values that don't parse are returned unchanged.
+ */
+export function toCopenhagenIso(value: string): string {
+  // Runtime guard: Aula's payloads don't always match the declared types.
+  if (typeof value !== 'string') return value;
+  // Aula also uses `YYYY-MM-DD HH:MM:SS.0000+ZZZZ`; make that ISO-parseable.
+  const d = new Date(value.trim().replace(' ', 'T'));
+  if (Number.isNaN(d.getTime())) return value;
+  const offsetMin = copenhagenOffsetMinutes(d);
+  const local = new Date(d.getTime() + offsetMin * 60_000);
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMin);
+  const off = `${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+  return `${local.toISOString().slice(0, 19)}${off}`;
+}
