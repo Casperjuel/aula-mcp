@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.8.0](https://github.com/Casperjuel/aula-mcp/compare/v1.7.0...v1.8.0) (2026-12-03)
+
+
+### Features
+
+* **mcp-server:** optional AULA_MCP_TOKEN shared secret for /mcp and /sse ([#175](https://github.com/Casperjuel/aula-mcp/issues/175)) ([d362ded](https://github.com/Casperjuel/aula-mcp/commit/d362ded3119d299bab08793e24a48af893d67b28))
+
+
+### Bug Fixes
+
+* **ha-addon:** restrict setup UI to Ingress, document exposed tools, bump to 1.0.4 ([#173](https://github.com/Casperjuel/aula-mcp/issues/173)) ([fef8d53](https://github.com/Casperjuel/aula-mcp/commit/fef8d53a88255986418dca115b3f89cb1cb52c30))
+
 ## [1.7.0](https://github.com/Casperjuel/aula-mcp/compare/v1.6.2...v1.7.0) (2026-12-03)
 
 
