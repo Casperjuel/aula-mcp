@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/Casperjuel/aula-mcp/compare/v1.8.0...v1.8.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **mcp-server:** return calendar times in Europe/Copenhagen ([#176](https://github.com/Casperjuel/aula-mcp/issues/176)) ([8989b66](https://github.com/Casperjuel/aula-mcp/commit/8989b66a0e26f5d1b226cc79a729da9f625c7ac4))
+
 ## [1.8.0](https://github.com/Casperjuel/aula-mcp/compare/v1.7.0...v1.8.0) (2026-12-03)
 
 
