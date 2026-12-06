@@ -11,6 +11,7 @@ import type { AulaPost, PostAttachment, ThreadMessage } from '@aula-mcp/aula-cli
 import {
   AulaApiError,
   AulaStepUpRequiredError,
+  decodeHtmlEntities,
   htmlToText,
   isoDate,
   isoWeekString,
@@ -324,9 +325,41 @@ export function slimPostAttachment(a: PostAttachment): SlimPostAttachment {
   };
 }
 
+export interface PostLink {
+  kind: 'link' | 'image';
+  url: string;
+  /** Link text, when the anchor has any. */
+  text?: string;
+}
+
+/**
+ * Links and images embedded in a post's HTML body. htmlToText drops tags,
+ * so without this a post that links its "attached document" in the text
+ * (rather than as an Aula attachment) loses the link entirely. Only http(s)
+ * URLs; inline data: images are skipped. Exported for tests.
+ */
+export function extractPostLinks(html: string): PostLink[] {
+  const out: PostLink[] = [];
+  const seen = new Set<string>();
+  const add = (link: PostLink): void => {
+    if (!/^https?:\/\//i.test(link.url) || seen.has(link.url) || out.length >= 20) return;
+    seen.add(link.url);
+    out.push(link);
+  };
+  for (const m of html.matchAll(/<a\b[^>]*?\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const text = htmlToText(m[3] ?? '');
+    add({ kind: 'link', url: decodeHtmlEntities(m[2] ?? '').trim(), ...(text ? { text } : {}) });
+  }
+  for (const m of html.matchAll(/<img\b[^>]*?\bsrc\s*=\s*(["'])(.*?)\1/gi)) {
+    add({ kind: 'image', url: decodeHtmlEntities(m[2] ?? '').trim() });
+  }
+  return out;
+}
+
 /** Keep only what a reader (and the attachment-download tool) needs. Exported for tests. */
 export function slimPost(post: AulaPost) {
   const attachments = (post.attachments ?? []).map(slimPostAttachment);
+  const links = extractPostLinks(post.content?.html ?? '');
 
   return {
     id: post.id, // needed for aula.posts.get_attachment's postId
@@ -340,6 +373,7 @@ export function slimPost(post: AulaPost) {
     ...(post.isImportant ? { isImportant: true } : {}),
     content: htmlToText(post.content?.html ?? ''),
     ...(attachments.length ? { attachments } : {}),
+    ...(links.length ? { links } : {}),
   };
 }
 
@@ -992,7 +1026,8 @@ export function registerTools(server: McpServer, context: AulaContext): void {
         'family belongs to (school and club). Every attachment is listed: ' +
         'those with `downloadable: true` open with aula.posts.get_attachment; ' +
         'for the others, relay their `note` to the user rather than saying ' +
-        'the post has no attachment.' +
+        'the post has no attachment. `links` holds links and images embedded ' +
+        'in the post text.' +
         WEB_URL_NOTE,
       inputSchema: {
         limit: z.number().int().min(1).max(50).optional(),

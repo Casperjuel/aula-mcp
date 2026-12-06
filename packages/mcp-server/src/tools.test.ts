@@ -3,6 +3,7 @@ import { TokenStoreError } from '@aula-mcp/aula-auth';
 import { AulaApiError, AulaStepUpRequiredError, htmlToText } from '@aula-mcp/aula-client';
 import {
   describeReadFailure,
+  extractPostLinks,
   plainTextToHtml,
   previewMessage,
   registerTools,
@@ -507,6 +508,32 @@ describe('slimPost', () => {
       name: 'ok.pdf',
       downloadable: true,
     });
+  });
+});
+
+describe('extractPostLinks', () => {
+  test('keeps link URLs and text that htmlToText drops', () => {
+    const html =
+      '<p>Læs nærmere i det vedhæftet <a href="https://x.dk/a?b=1&amp;c=2" target="_blank">dokument</a>.</p>' +
+      '<p><img alt="" src="https://cdn/pic.jpg"></p>';
+    expect(extractPostLinks(html)).toEqual([
+      { kind: 'link', url: 'https://x.dk/a?b=1&c=2', text: 'dokument' },
+      { kind: 'image', url: 'https://cdn/pic.jpg' },
+    ]);
+  });
+
+  test('skips data: images, non-http links and duplicates', () => {
+    const html =
+      '<a href="mailto:a@b.dk">mail</a><img src="data:image/png;base64,AAAA">' +
+      "<a href='https://x.dk'>1</a><a href='https://x.dk'>2</a>";
+    expect(extractPostLinks(html)).toEqual([{ kind: 'link', url: 'https://x.dk', text: '1' }]);
+  });
+
+  test('slimPost adds links only when there are some', () => {
+    expect('links' in slimPost({ id: 1, content: { html: '<p>hej</p>' } })).toBe(false);
+    expect(
+      slimPost({ id: 1, content: { html: '<a href="https://x.dk">x</a>' } }).links,
+    ).toHaveLength(1);
   });
 });
 
