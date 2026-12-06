@@ -305,10 +305,25 @@ export interface PostAttachmentFile {
   mediaType?: string;
 }
 
+/**
+ * One attachment on a post. Aula fills exactly one of the envelopes below and
+ * leaves the rest null: `file` for ordinary files, `media` for images and
+ * video (the URL sits under `media.file`, as on thread messages), `link` for
+ * a web link, and `document` for a file from Aula's own Dokumenter area,
+ * which carries no download URL at all.
+ */
 export interface PostAttachment {
+  id?: number;
   name?: string;
   url?: string;
-  file?: PostAttachmentFile;
+  file?: PostAttachmentFile | null;
+  media?: {
+    title?: string;
+    mediaType?: string;
+    file?: PostAttachmentFile | null;
+  } | null;
+  link?: { url?: string; name?: string; title?: string } | null;
+  document?: { id?: number; title?: string; documentType?: string } | null;
 }
 
 export interface AulaPost {

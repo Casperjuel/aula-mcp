@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TokenStoreError } from '@aula-mcp/aula-auth';
-import type { AulaPost, ThreadMessage } from '@aula-mcp/aula-client';
+import type { AulaPost, PostAttachment, ThreadMessage } from '@aula-mcp/aula-client';
 import {
   AulaApiError,
   AulaStepUpRequiredError,
@@ -254,15 +254,79 @@ interface PdfTextResult {
   info: unknown;
 }
 
+/** A post attachment as the posts feed reports it. */
+export interface SlimPostAttachment {
+  /** `file` and `media` download with aula.posts.get_attachment; the rest don't. */
+  kind: 'file' | 'media' | 'link' | 'document' | 'unknown';
+  name?: string;
+  /** Exact presigned URL for file/media; the target page for a link. */
+  url?: string;
+  mediaType?: string;
+  /** False when aula.posts.get_attachment can't fetch it. */
+  downloadable: boolean;
+  /** Aula's id for a Dokumenter file. */
+  documentId?: number;
+  /** For `unknown` only: which envelopes Aula filled, so the shape can be added. */
+  fields?: string[];
+  /** What to tell the user when it can't be downloaded. */
+  note?: string;
+}
+
+/** `{ name }` when there is one, so absent names stay absent. */
+const named = (name: string | undefined) => (name ? { name } : {});
+
+const OPEN_IN_AULA = 'Not downloadable through this connector yet. Open the post in Aula (webUrl).';
+
+/**
+ * Classify one post attachment. Never drops one: an attachment the connector
+ * can't fetch is still listed, so the reader knows it exists and can say so
+ * instead of reporting a post with no attachment. Exported for tests.
+ */
+export function slimPostAttachment(a: PostAttachment): SlimPostAttachment {
+  // Images and video carry their URL under `media.file`, as on thread messages.
+  const file = a.file ?? a.media?.file ?? undefined;
+  const url = file?.url ?? a.url;
+  if (url) {
+    const mediaType = file?.mediaType ?? a.media?.mediaType;
+    return {
+      kind: a.file || !a.media ? 'file' : 'media',
+      ...named(file?.name ?? a.media?.title ?? a.name),
+      url, // get_attachment needs the exact URL
+      ...(mediaType ? { mediaType } : {}),
+      downloadable: true,
+    };
+  }
+  if (a.link?.url) {
+    return {
+      kind: 'link',
+      ...named(a.link.name ?? a.link.title ?? a.name),
+      url: a.link.url,
+      downloadable: false,
+      note: 'A web link, not a file. Open the URL in a browser.',
+    };
+  }
+  if (a.document) {
+    return {
+      kind: 'document',
+      ...named(a.document.title ?? a.name),
+      ...(a.document.id != null ? { documentId: a.document.id } : {}),
+      downloadable: false,
+      note: OPEN_IN_AULA,
+    };
+  }
+  const record = a as Record<string, unknown>;
+  return {
+    kind: 'unknown',
+    ...named(a.name),
+    downloadable: false,
+    fields: Object.keys(record).filter((k) => record[k] != null),
+    note: OPEN_IN_AULA,
+  };
+}
+
 /** Keep only what a reader (and the attachment-download tool) needs. Exported for tests. */
 export function slimPost(post: AulaPost) {
-  const attachments = (post.attachments ?? [])
-    .map((a) => ({
-      name: a.file?.name ?? a.name,
-      url: a.file?.url ?? a.url, // get_attachment needs the exact URL
-      ...(a.file?.mediaType ? { mediaType: a.file.mediaType } : {}),
-    }))
-    .filter((a) => a.url);
+  const attachments = (post.attachments ?? []).map(slimPostAttachment);
 
   return {
     id: post.id, // needed for aula.posts.get_attachment's postId
@@ -925,7 +989,10 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       title: 'Aula posts (class news feed)',
       description:
         'Teacher posts and class-level updates, across every institution the ' +
-        'family belongs to (school and club).' +
+        'family belongs to (school and club). Every attachment is listed: ' +
+        'those with `downloadable: true` open with aula.posts.get_attachment; ' +
+        'for the others, relay their `note` to the user rather than saying ' +
+        'the post has no attachment.' +
         WEB_URL_NOTE,
       inputSchema: {
         limit: z.number().int().min(1).max(50).optional(),
@@ -1359,7 +1426,8 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       title: 'Download a post attachment to local disk',
       description:
         'Download an attachment from a news feed post and write it to a local ' +
-        'temporary file, returning the path. Pass `url` and `name` exactly as ' +
+        'temporary file, returning the path. Only for attachments marked ' +
+        '`downloadable: true`. Pass `url` and `name` exactly as ' +
         'they appear in the attachments array from `aula.posts.list` — the ' +
         'CloudFront signature is part of the URL, so altering a single ' +
         'character produces a MalformedSignature 403.',

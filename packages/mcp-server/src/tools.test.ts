@@ -7,6 +7,7 @@ import {
   previewMessage,
   registerTools,
   slimPost,
+  slimPostAttachment,
   validateSetTemplateArgs,
 } from './tools.ts';
 
@@ -489,12 +490,95 @@ describe('slimPost', () => {
     expect('attachments' in slim).toBe(false);
   });
 
-  test('drops attachments with no usable URL', () => {
+  test('lists attachments with no usable URL instead of dropping them', () => {
     const slim = slimPost({
       id: 1,
       attachments: [{ name: 'ingen-url.pdf' }, { file: { name: 'ok.pdf', url: 'https://cdn/ok' } }],
     });
-    expect(slim.attachments).toHaveLength(1);
-    expect(slim.attachments?.[0]?.name).toBe('ok.pdf');
+    expect(slim.attachments).toHaveLength(2);
+    expect(slim.attachments?.[0]).toMatchObject({
+      kind: 'unknown',
+      name: 'ingen-url.pdf',
+      downloadable: false,
+      fields: ['name'],
+    });
+    expect(slim.attachments?.[1]).toMatchObject({
+      kind: 'file',
+      name: 'ok.pdf',
+      downloadable: true,
+    });
+  });
+});
+
+describe('slimPostAttachment', () => {
+  test('reads images from media.file, as thread messages do', () => {
+    expect(
+      slimPostAttachment({
+        file: null,
+        media: {
+          title: 'Billede',
+          mediaType: 'image',
+          file: { name: 'IMG_1.jpg', url: 'https://cdn/img' },
+        },
+        link: null,
+        document: null,
+      }),
+    ).toEqual({
+      kind: 'media',
+      name: 'IMG_1.jpg',
+      url: 'https://cdn/img',
+      mediaType: 'image',
+      downloadable: true,
+    });
+  });
+
+  test('prefers file over media when both are set', () => {
+    const out = slimPostAttachment({
+      file: { name: 'a.pdf', url: 'https://cdn/a', mediaType: 'application/pdf' },
+      media: { file: { name: 'b.jpg', url: 'https://cdn/b' } },
+    });
+    expect(out.kind).toBe('file');
+    expect(out.url).toBe('https://cdn/a');
+  });
+
+  test('keeps a top-level url', () => {
+    expect(slimPostAttachment({ name: 'x.pdf', url: 'https://cdn/x' })).toMatchObject({
+      kind: 'file',
+      url: 'https://cdn/x',
+      downloadable: true,
+    });
+  });
+
+  test('lists a web link as a link, not a download', () => {
+    expect(
+      slimPostAttachment({ file: null, link: { url: 'https://example.dk', name: 'Info' } }),
+    ).toMatchObject({ kind: 'link', name: 'Info', url: 'https://example.dk', downloadable: false });
+  });
+
+  test('lists a Dokumenter file with its id and a note', () => {
+    const out = slimPostAttachment({
+      file: null,
+      media: null,
+      link: null,
+      document: { id: 77, title: 'Forældrebrev', documentType: 'Internal' },
+    });
+    expect(out).toMatchObject({
+      kind: 'document',
+      name: 'Forældrebrev',
+      documentId: 77,
+      downloadable: false,
+    });
+    expect(out.note).toContain('Aula');
+  });
+
+  test('names the filled envelopes of an unknown shape, and nothing else', () => {
+    const out = slimPostAttachment({
+      id: 5,
+      file: null,
+      somethingNew: { url: 'secret' },
+    } as never);
+    expect(out.kind).toBe('unknown');
+    expect(out.fields).toEqual(['id', 'somethingNew']);
+    expect(JSON.stringify(out)).not.toContain('secret');
   });
 });
