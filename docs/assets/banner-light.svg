@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-label="aula-mcp: Giv din AI adgang til at læse Aula">
+  <rect width="1280" height="400" fill="#ffffff"/>
+  <g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="72" y="76" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="18" letter-spacing="1.2" fill="#000000">OPEN SOURCE · MCP-SERVER</text>
+    <text x="1208" y="76" text-anchor="end" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="18" letter-spacing="1.2" fill="#6b6b6b">MITID · KUN LÆSEADGANG · SELV-HOSTET</text>
+    <rect x="72" y="96" width="1136" height="2" fill="#000000"/>
+    <text x="68" y="236" font-size="132" font-weight="700" letter-spacing="-5" fill="#000000">aula<tspan fill="#0b00ff">-mcp</tspan></text>
+    <text x="74" y="300" font-size="36" font-weight="500" letter-spacing="-0.5" fill="#000000">Giv din AI adgang til at læse Aula.</text>
+    <text x="74" y="344" font-size="24" fill="#6b6b6b">Ugeplaner, lektier, beskeder og kalender, samlet bag én forbindelse.</text>
+  </g>
+  <rect x="1088" y="152" width="120" height="120" fill="#0b00ff"/>
+  <path d="M1114 186 L1142 212 L1114 238" stroke="#ffffff" stroke-width="10" fill="none" stroke-linecap="square"/>
+  <rect x="1152" y="230" width="34" height="10" fill="#ffffff"/>
+</svg>

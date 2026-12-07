@@ -150,8 +150,8 @@ export function botDefenseMessage(host: string, hop: number): string {
     '  scp ./aula-bundle/tokens.json ./aula-bundle/.key user@server:/var/lib/aula-mcp/',
     '',
     'Token refresh talks straight to login.aula.dk and never touches the broker,',
-    'so the server keeps refreshing on its own from there. See the self-hosting',
-    'section of the README.',
+    'so the server keeps refreshing on its own from there. See docs/self-hosting.md',
+    'in the aula-mcp repo.',
   ].join('\n');
 }
 

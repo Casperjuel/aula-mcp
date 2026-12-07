@@ -9,7 +9,7 @@ Email **info@casperjuel.dk** privately. Do **not** open a public GitHub issue fo
 Include:
 
 - a description of the issue and its impact,
-- steps to reproduce (a sanitised wire transcript from `~/.config/aula-mcp/transcripts/` is ideal — see the README on `--debug`),
+- steps to reproduce (a sanitised wire transcript from `~/.config/aula-mcp/transcripts/` is ideal — see [docs/configuration.md](./docs/configuration.md#wire-transcripts) on `--debug`),
 - the commit SHA you tested against.
 
 We aim to acknowledge within 72 hours and ship a fix within **30 days** unless mutually agreed otherwise.
@@ -32,7 +32,7 @@ Out of scope:
 ## What we already do
 
 - Tokens are AES-256-GCM-encrypted at rest (`~/.config/aula-mcp/tokens.json`, mode `0600`).
-- The encryption key is resolved from an explicit Buffer, then `AULA_MCP_KEY`, then a generated key file (`chmod 600`). The README documents which is strongest.
+- The encryption key is resolved from an explicit Buffer, then `AULA_MCP_KEY`, then a generated key file (`chmod 600`). [docs/configuration.md](./docs/configuration.md) documents which is strongest.
 - Wire-trace transcripts are opt-in (`--debug`) and redact known-secret headers, body fields, and URL query parameters before any line is written.
 - The MCP server binds to `127.0.0.1` by default.
 - No headless browser is used for MitID — the dependency footprint is auditable.

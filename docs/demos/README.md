@@ -17,6 +17,7 @@ Each tape writes its own `<name>.gif` (and optionally `<name>.mp4`) next to itse
 
 | Tape | What it shows | Needs login? |
 | ---- | ------------- | ------------ |
+| `agent.tape` | An agent built on Hermes asking aula-mcp what the kids need tomorrow, then writing to its own calendar and kitchen screen. Synthetic fixture. | No. |
 | `help.tape` | `aula --help` — a menu of every CLI command. | No. |
 | `discover.tape` | The shape of `aula.discover`'s manifest using a redacted fixture. | No. |
 | `login.tape` *(TODO)* | The MitID QR + identity-picker flow. **You** must record this against your real account, then sanitise the GIF before committing. | Yes. |
