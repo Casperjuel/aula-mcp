@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.8.1](https://github.com/Casperjuel/aula-mcp/compare/v1.8.0...v1.8.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **mcp-server:** evict least recently active idle /mcp session instead of 503 ([#180](https://github.com/Casperjuel/aula-mcp/issues/180)) ([cdf7b78](https://github.com/Casperjuel/aula-mcp/commit/cdf7b78bc4596d14b62ae4f7771392105534ebf2))
+* **mcp-server:** return calendar times in Europe/Copenhagen ([#176](https://github.com/Casperjuel/aula-mcp/issues/176)) ([8989b66](https://github.com/Casperjuel/aula-mcp/commit/8989b66a0e26f5d1b226cc79a729da9f625c7ac4))
+* **mcp-server:** stop posts from dropping attachments and embedded links ([#178](https://github.com/Casperjuel/aula-mcp/issues/178)) ([b5d6ce0](https://github.com/Casperjuel/aula-mcp/commit/b5d6ce00506fa1cc0f7a4db158bc8381e180b661))
+
 ## [1.8.0](https://github.com/Casperjuel/aula-mcp/compare/v1.7.0...v1.8.0) (2026-12-03)
 
 
