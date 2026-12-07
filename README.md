@@ -1,34 +1,35 @@
-# aula-mcp
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/banner-dark.svg">
+    <img src="./docs/assets/banner-light.svg" alt="aula-mcp: Giv din AI adgang til at læse Aula" width="100%">
+  </picture>
+</p>
 
-[![CI](https://github.com/Casperjuel/aula-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Casperjuel/aula-mcp/actions)
-[![Licens: MIT](https://img.shields.io/badge/Licens-MIT-yellow.svg)](./LICENSE)
-[![Bun](https://img.shields.io/badge/Bun-≥%201.3-black?logo=bun)](https://bun.sh)
-[![pnpm](https://img.shields.io/badge/pnpm-≥%2010-F69220?logo=pnpm)](https://pnpm.io)
-[![MCP](https://img.shields.io/badge/Model_Context_Protocol-Streamable_HTTP-6B5BFF)](https://modelcontextprotocol.io)
-[![Tests](https://img.shields.io/badge/tests-248%20pass-brightgreen)](#udvikling)
+<p align="center">
+  <a href="https://github.com/Casperjuel/aula-mcp/releases"><img src="https://img.shields.io/github/v/release/Casperjuel/aula-mcp?color=0b00ff&label=release" alt="Seneste release"></a>
+  <a href="https://github.com/Casperjuel/aula-mcp/actions/workflows/ci.yml"><img src="https://github.com/Casperjuel/aula-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/licens-MIT-000000" alt="Licens: MIT"></a>
+  <a href="https://github.com/Casperjuel/aula-mcp/graphs/contributors"><img src="https://img.shields.io/github/contributors/Casperjuel/aula-mcp?color=000000&label=bidragydere" alt="Bidragydere"></a>
+  <a href="https://github.com/Casperjuel/aula-mcp/stargazers"><img src="https://img.shields.io/github/stars/Casperjuel/aula-mcp?style=flat&color=000000" alt="Stjerner"></a>
+  <br>
+  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-Streamable_HTTP_·_SSE_·_stdio-0b00ff" alt="Model Context Protocol"></a>
+  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-≥_1.3-000000?logo=bun" alt="Bun"></a>
+  <a href="./docs/home-assistant.md"><img src="https://img.shields.io/badge/Home_Assistant-add--on-18BCF2?logo=homeassistant&logoColor=white" alt="Home Assistant add-on"></a>
+</p>
 
-**Hvad det her er — og hvad det *ikke* er:**
+<p align="center">
+  <a href="#kom-i-gang"><b>Kom i gang</b></a> ·
+  <a href="./docs/connect.md">Forbind en AI</a> ·
+  <a href="./docs/home-assistant.md">Home Assistant</a> ·
+  <a href="./docs/tools.md">Værktøjer</a> ·
+  <a href="#sådan-bidrager-du">Bidrag</a>
+</p>
 
-`aula-mcp` er en server der sidder mellem en MCP-klient (LLM) og Aula — et interface, ikke meget mere. **LLM'en er ikke en del af projektet.** Du vælger selv klient (Claude Code, Claude Desktop, ChatGPT, Cursor, Ollama, LM Studio osv.), og den kører hvor den nu kører — i Anthropic/OpenAI's cloud, eller lokalt hvis du bruger Ollama el.lign.
+---
 
-**Projektet er altså ikke en garanti for at børnenes data kun bliver lokalt.** Om dataen forbliver lokal afhænger 100 % af hvilken klient du tilkobler — det er dit eget ansvar, ikke noget `aula-mcp` selv kan love.
+**aula-mcp er en open source MCP-server, der giver AI-assistenter adgang til at læse Aula for dig.**
 
-> ⚠️ **Brug det med omtanke**
->
-> Hobby-eksperiment, ingen garantier. Det rør ved MitID og dine børns skoledata — kig koden igennem (eller få en udvikler-bekendt til det) før du kobler en LLM på. Eget ansvar.
-
-> ⚠️ **Det er klienten der får dataen at se — ikke serveren**
->
-> Serveren her kører lokalt og sender intet videre på egen hånd. **Men den MCP-klient du tilkobler — Claude, ChatGPT, en anden cloud-LLM — får alt det den læser sendt videre til provideren (Anthropic, OpenAI osv.) for at kunne svare dig.** Det er ikke "alt sammen lokalt" bare fordi serveren er det. Sådan fungerer MCP: klienten ræsonnerer, serveren henter data.
->
-> | | Hvor det går hen |
-> | --- | --- |
-> | MitID-credentials og OAuth-tokens | Forbliver lokalt — macOS Keychain eller AES-256-GCM-krypteret fil. Bruges kun til at hente data fra Aula. |
-> | Selve dataen (beskeder, ugeplaner, børnenavne osv.) | Sendes til den MCP-klient du vælger. Cloud-LLM → providerens servers (typisk USA). Lokal LLM → forbliver lokalt. |
->
-> **Vil du have det 100 % lokalt?** Brug en lokal LLM som klient: [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai), [llama.cpp](https://github.com/ggml-org/llama.cpp), Mistral via Hugging Face, etc. Alle taler MCP og kører på din egen hardware.
-
-TypeScript + Bun + Hono. Bygget på skuldrene af [`scaarup/aula`](https://github.com/scaarup/aula) (Python/Home Assistant). Stadig i bevægelse — tools kan ændre signatur, kommandoer kan blive omdøbt, og enkelte vendor-integrationer er kun testet mod ét sæt skoler.
+Ugeplaner, ugebreve, lektier, beskeder, opslag og kalender ligger spredt ud over Aula og et halvt dusin widgets fra forskellige leverandører. `aula-mcp` samler det bag én forbindelse, så du kan spørge din AI *"hvad skal børnene huske i morgen?"* og få svaret med det samme.
 
 ![En agent bygget på Hermes svarer på "hvad skal børnene huske i morgen?" med aula-mcp og lægger påmindelser i familiekalenderen](./docs/demos/agent.gif)
 
@@ -36,460 +37,134 @@ TypeScript + Bun + Hono. Bygget på skuldrene af [`scaarup/aula`](https://github
 
 ---
 
-## Indhold
+## Hvad kan den?
 
-- [Hvad serveren rør ved](#hvad-serveren-rør-ved)
-- [Kom i gang](#kom-i-gang)
-- [Forbind til Claude Code (eller claude.ai)](#forbind-til-claude-code-eller-claudeai)
-- [Home Assistant (Assist + Voice)](./docs/home-assistant.md)
-- [Self-hosting](#self-hosting)
-- [Hvad er der i manifestet](#hvad-er-der-i-manifestet)
-- [CLI-kommandoer](#cli-kommandoer)
-- [Konfiguration](#konfiguration)
-- [Arkitektur](#arkitektur)
-- [Rettelser fra Aula-issues](#rettelser-fra-aula-issues)
-- [Fejlfinding](#fejlfinding)
-- [Udvikling](#udvikling)
-- [Bidrag](#bidrag)
-- [Privatliv & jura](#privatliv--jura)
+Du logger ind med dit eget MitID, og så kan enhver AI, der taler [MCP](https://modelcontextprotocol.io) (Claude, ChatGPT, Cursor, Home Assistant, Ollama, LM Studio, din egen agent), læse det, du selv kan se i Aula:
+
+| Område | Eksempler på spørgsmål |
+| --- | --- |
+| **Skema og kalender** | *"Hvornår har Maja idræt i denne uge?"* |
+| **Ugeplaner og ugebreve** | *"Hvad står der på ugeplanen næste uge?"* (EasyIQ, Meebook, Min Uddannelse) |
+| **Lektier og opgaver** | *"Har Emil lektier for til i morgen?"* (EasyIQ, Min Uddannelse, Systematic) |
+| **Beskeder og opslag** | *"Er der kommet noget fra klasselæreren, jeg skal svare på?"* |
+| **Komme/gå og fravær** | *"Hvem henter i dag, og hvornår?"* |
+| **Notifikationer** | *"Er der frister, jeg er ved at misse?"* |
+
+**Hvad folk bygger med det:**
+
+- **Morgenoverblik:** en agent, der hver morgen læser Aula og sender et kort overblik over dagen, med frister og ting der skal med.
+- **Stemmestyring i køkkenet:** via [Home Assistant-add-on'en](./docs/home-assistant.md) kan du spørge højttaleren *"hvad er lektien i dag?"*.
+- **Familiekalender og skærme:** agenten læser Aula og skriver til jeres egen kalender, en køkkenskærm eller en indkøbsliste.
+- **Opsummering af lange tråde:** *"Hvad blev der egentlig aftalt om juleafslutningen?"*
+
+Den fulde liste over værktøjer står i [docs/tools.md](./docs/tools.md).
 
 ---
 
-## Hvad serveren rør ved
+## Vigtigt at vide
 
-Hvad selve `aula-mcp`-serveren gør (og ikke gør). Hvor dataen ender bagefter er klientens domæne — se disclaimeren øverst.
+Det her handler om dine børns data. Derfor er der nogle principper, projektet ikke rokker ved:
 
-- **MitID-credentials og OAuth-tokens bliver lokalt.** macOS: Keychain (`security` CLI). Linux/Windows: AES-256-GCM-krypteret fil i `~/.config/aula-mcp/`. De forlader ikke din computer.
-- **Serveren binder kun til `127.0.0.1`.** Den nægter at binde til en ikke-loopback adresse medmindre du sætter `AULA_MCP_ALLOW_REMOTE=1`. Default: kun programmer på din egen computer kan ramme den.
-- **Ingen telemetri, ingen tredjepart.** Programmet taler kun med Aula's egne servere (`api.aula.dk`, `login.aula.dk`), MitID (`nemlog-in.mitid.dk`) og vendor-API'erne (EasyIQ, Meebook m.fl. — hvis din skole har dem).
-- **MitID-godkendelsen går igennem MitID's egen infrastruktur.** Protokollen er skrevet om i TypeScript, men selve godkendelsen (QR-koden i MitID-appen) sker som altid mellem din enhed og nemlog-in.dk.
-- **`--debug`-tracen er opt-in og automatisk redaktet.** Cookies, OAuth-koder, MitID-payloads, M1-værdier, flowValueProof, adgangstokens osv. fjernes *før* noget skrives til disk. Trygt at vedhæfte en GitHub-issue.
-- **Loopback-only = familien kan ikke ramme serveren fra deres egen enhed.** Skal flere enheder i husstanden kunne spørge, så enten reverse proxy (se Self-hosting) eller en Home Assistant-integration på et tidspunkt.
+- **Den ser aldrig mere, end du selv kan se i Aula.** Den logger ind som dig, med dit MitID, og bruger kun dine egne rettigheder. Brug den kun til din egen konto.
+- **Den kan kun læse som standard.** Skrive-værktøjer (svar på beskeder, komme/gå, sygemelding) er slået fra, indtil du selv slår dem til med `AULA_MCP_WRITE=1`. Et svar vises altid som udkast først.
+- **Den kører på din egen infrastruktur.** Der er ingen central server, ingen telemetri, og ingen andre ser dine data. Login-tokens ligger krypteret hos dig.
+- **Den AI, du kobler på, ser det, den læser.** Bruger du en cloud-AI (Claude, ChatGPT), sendes svarene dertil. Vil du have alt lokalt, så brug en lokal model. Se [Lokalt eller i skyen](#lokalt-eller-i-skyen).
+- **Koden er åben,** så du kan se præcis, hvad den gør. Kig den gerne igennem, eller få en udvikler-bekendt til det, før du kobler en AI på.
+
+> ⚠️ Et hobbyprojekt uden garantier og på eget ansvar. Aula ændrer sig, og enkelte leverandør-integrationer er kun testet mod et udvalg af skoler. Projektet er ikke tilknyttet KMD, Netcompany eller Aula-konsortiet.
 
 ---
 
 ## Kom i gang
 
-Kræver **[Bun](https://bun.sh) ≥ 1.3** og **[pnpm](https://pnpm.io) ≥ 10**. macOS eller Linux.
+Kræver **[Bun](https://bun.sh) ≥ 1.3** og **[pnpm](https://pnpm.io) ≥ 10** på macOS eller Linux. Bruger du Home Assistant, så spring direkte til [add-on-guiden](./docs/home-assistant.md).
 
 ```sh
-git clone git@github.com:Casperjuel/aula-mcp.git
+git clone https://github.com/Casperjuel/aula-mcp.git
 cd aula-mcp
 pnpm install
 
-# 1. Sanity-tjek
-pnpm typecheck && pnpm lint && pnpm test
-
-# 2. Første-gangs MitID-login (QR-kode i MitID-appen)
-pnpm aula login
-
-# 3. Health-check af alle Aula-endpoints
-pnpm aula doctor
-
-# 4. Start MCP-serveren (http://127.0.0.1:7878/mcp)
-pnpm mcp
+pnpm aula login     # MitID-login: scan QR-koden i MitID-appen
+pnpm aula doctor    # tjek at alle Aula-endpoints svarer
+pnpm mcp            # start serveren på http://127.0.0.1:7878/mcp
 ```
 
-`pnpm aula <kommando>` videresender til CLI'en — fx `pnpm aula login`, `pnpm aula doctor`, `pnpm aula whoami`, `pnpm aula status`, `pnpm aula logout`, `pnpm aula transcript list`, `pnpm aula log --last 5`.
+> **Skriv `aula` med.** `pnpm login` er pnpm's eget npm-login med sin egen QR-kode. Scan aldrig den i MitID-appen.
 
-> **Skriv `aula` med.** `pnpm login`, `pnpm logout`, `pnpm doctor` og `pnpm whoami` er pnpm's *egne* indbyggede kommandoer, og de vinder over scripts med samme navn i `package.json`. `pnpm login` starter et npmjs.com-login med sin egen QR-kode — ikke MitID. Scan aldrig den QR-kode i MitID-appen.
+Færdige `aula`-CLI-binaries til macOS og Linux (login, `doctor`, token-eksport til en server) ligger under [Releases](https://github.com/Casperjuel/aula-mcp/releases).
 
-`doctor`-kommandoen kører hvert read-endpoint igennem og rapporterer status + svartid for hvert. Det er det hurtigste "virker det her overhovedet?"-tjek:
+### Forbind din AI
 
-![aula doctor kører igennem alle endpoints](./docs/demos/doctor.gif)
+| Klient | Sådan |
+| --- | --- |
+| **Claude Code** | `claude mcp add --transport http aula http://127.0.0.1:7878/mcp` |
+| **Claude Desktop** | Kopiér [`examples/claude-config/claude-desktop.json`](./examples/claude-config/claude-desktop.json) ind i din config |
+| **claude.ai (web)** | Kræver en offentlig HTTPS-URL, se [docs/connect.md](./docs/connect.md#claudeai-web) |
+| **Home Assistant** | Add-on med login i HA's sidebar og Assist/Voice, se [docs/home-assistant.md](./docs/home-assistant.md) |
+| **Andre (Cursor, Ollama, LM Studio, egne agenter)** | Peg dem på `http://127.0.0.1:7878/mcp`, eller brug stdio, se [docs/connect.md](./docs/connect.md) |
 
-`whoami` viser hvilken identitet dine tokens hører til, og hvilke børn der returneres af `getProfilesByLogin`:
-
-![aula whoami viser identitet + børn](./docs/demos/whoami.gif)
+Spørg så bare naturligt. AI'en kalder `aula.discover` én gang, finder dine børn og skolens leverandører, og svarer derfra.
 
 ---
 
-## Forbind til Claude Code (eller claude.ai)
+## Lokalt eller i skyen
 
-![Claude Code spørger om næste uges ugeplan](./docs/demos/claude-code.gif)
+Der er to ting, der kan køre forskellige steder: **serveren** (aula-mcp) og **AI'en** (klienten, der stiller spørgsmålene). Du vælger begge dele.
 
-### Claude Code
+| | Server | AI | Hvor ender dataen? |
+| --- | --- | --- | --- |
+| **Helt lokalt** | Din computer, Pi eller Home Assistant | Lokal model (Ollama, LM Studio, llama.cpp) | Forlader aldrig dit netværk |
+| **Lokal server, cloud-AI** | Din computer, Pi eller Home Assistant | Claude, ChatGPT m.fl. | Det AI'en læser, sendes til udbyderen for at kunne svare dig |
+| **Self-hosted** | Din egen server eller VPS bag en reverse proxy | Valgfri | Som ovenfor, afhængigt af AI'en |
 
-```sh
-# 1. Server kører i ét terminalvindue
-pnpm mcp
+Uanset hvad bliver dit MitID-login og dine tokens hos dig, krypteret (macOS Keychain eller AES-256-GCM-fil). Serveren lytter kun på `127.0.0.1`, medmindre du eksplicit åbner den, og så anbefales en delt hemmelighed (`AULA_MCP_TOKEN`).
 
-# 2. Registrér serveren med Claude Code (kun én gang)
-claude mcp add --transport http aula http://127.0.0.1:7878/mcp
-
-# 3. I en hvilken som helst Claude Code-session, bekræft at den er forbundet
-/mcp
-```
-
-Så kan du bare spørge naturligt — børnenes navne bliver fuzzy-matched mod `discover`-manifestet, du behøver ikke kende deres ID:
-
-> *hvad står der på ugeplanen næste uge for theo*
-
-Claude kalder `aula.discover` én gang, vælger den rigtige ugeplan-vendor for din skole ud fra `detectedWidgets`, og svarer på dansk med dansk-formatterede datoer.
-
-### stdio i stedet for HTTP
-
-`pnpm mcp` starter en HTTP-server på en port. Der findes også en **stdio-transport** med præcis samme værktøjer, hvor klienten selv starter processen. Ingen port, ingen daemon, intet der lytter på loopback:
-
-```sh
-claude mcp add aula -- bun /absolut/sti/til/aula-mcp/packages/mcp-server/src/server-stdio.ts
-```
-
-Fra repo-roden virker `pnpm mcp:stdio` også. Bemærk at stdout er JSON-RPC-kanalen. pnpm's `$ <kommando>`-banner går til stderr, så det forstyrrer ikke.
-
-De HTTP-specifikke variabler (`AULA_MCP_PORT`, `AULA_MCP_HOST`, `AULA_MCP_ALLOW_REMOTE`) ignoreres her. `AULA_MCP_DIR`, `AULA_MCP_KEY`, `AULA_MCP_WRITE` og `AULA_MCP_RAW` virker som normalt, plus `AULA_MCP_LOG=1` for logs på stderr.
-
-> Kører klienten på samme maskine som serveren, er stdio det simpleste valg. Skal serveren derimod køre et andet sted, fx Home Assistant, en Pi eller en VPS, er HTTP det rigtige. Se [Self-hosting](#self-hosting).
-
-### Claude Desktop
-
-Drop snippet'et fra [`examples/claude-config/claude-desktop.json`](./examples/claude-config/claude-desktop.json) ind i `~/Library/Application Support/Claude/claude_desktop_config.json`.
-
-Claude Desktop kan også selv starte serveren over stdio, så du slipper for at have `pnpm mcp` kørende i et terminalvindue. Brug [`examples/claude-config/claude-desktop-stdio.json`](./examples/claude-config/claude-desktop-stdio.json) og ret stien til dit eget checkout.
-
-Brug den fulde sti til `bun` (`which bun`) i stedet for bare `bun`. Claude Desktop startes fra Finder og arver ikke din shell-`PATH`, så `~/.bun/bin` er typisk ikke med — serveren starter bare ikke, uden nogen tydelig fejl.
-
-### claude.ai (web)
-
-Web-UI'et kræver en offentlig HTTPS-URL — `127.0.0.1` virker ikke, fordi forbindelsen sker server-side fra Anthropic's cloud. Til en hurtig test:
-
-```sh
-cloudflared tunnel --url http://127.0.0.1:7878
-# → https://<random>.trycloudflare.com — indsæt med `/mcp` på enden
-```
-
-> ⚠️ **Tunnel-URL'en er offentligt tilgængelig så længe den kører** — hvis nogen gætter den, kan de styre dine Aula-tokens. Fint til en hurtig demo, men lad den ikke stå åben. Til en permanent setup, se næste sektion.
+Guides til Raspberry Pi, NAS, VPS, reverse proxy og backup: [docs/self-hosting.md](./docs/self-hosting.md).
 
 ---
 
-## Self-hosting
+## Tak til bidragyderne
 
-Hvis du vil have serveren kørende uden at have din laptop åben, er der et par måder. Alle holder *serveren* lokalt — hvor klienten kører er stadig et separat valg (se top-disclaimeren).
+Det her startede som en irriteret post på r/dkudvikler. Siden har forældre og udviklere meldt fejl, foreslået idéer og sendt rettelser, der i dag er en del af koden. Tusind tak til jer alle.
 
-### Mulighed 1: Single binary på en Linux-boks (Pi, NAS, gammel laptop, billig VPS)
+<a href="https://github.com/Casperjuel/aula-mcp/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Casperjuel/aula-mcp" alt="Bidragydere til aula-mcp" />
+</a>
 
-Den simpleste vej. Compile-til-én-binary og kør den under systemd.
-
-```sh
-# Byg en standalone binary (~50 MB)
-bun build --compile --outfile dist/aula-mcp packages/mcp-server/src/server.ts
-
-# Kopiér til din server (Pi, NAS, VPS)
-scp dist/aula-mcp aula:/usr/local/bin/aula-mcp
-```
-
-**Tokens på serveren** — to veje, vælg den der passer dig:
-
-A. *Log ind direkte på serveren via SSH.* QR-koderne renderes i SSH-sessionen, scan med MitID-appen på telefonen. Kører på enhver maskine du kan ssh'e ind på med en normal TTY.
-
-```sh
-ssh aula
-aula login
-```
-
-> ⚠️ **Kører du på en VPS eller i skyen? Så virker A måske ikke.**
->
-> STIL har sat en bot-beskyttelse (de kalder den NDBD) foran Unilogin-brokeren. Den svarer med en JavaScript-udfordring i stedet for at føre login-kæden videre, og `aula login` fejler med `Login blocked by STIL's bot protection`. Den udløses typisk på datacenter- og hosting-IP'er — hjemmeforbindelser går som regel lige igennem.
->
-> Der er ikke noget at rette i `aula-mcp`: udfordringen kræver en rigtig browser, og det her projekt kører bevidst ren HTTP uden headless browser. En anden user-agent hjælper ikke.
->
-> **Brug metode B i stedet.** Log ind hjemmefra og flyt tokens over. Fornyelse af access token går direkte til `login.aula.dk` og rører aldrig brokeren, så serveren kører videre af sig selv bagefter.
-
-> ℹ️ **Er dit MitID knyttet til en privat organisation? Brug `aula login --idp private-organisation`.**
->
-> Fejler `aula login` med `Unilogin refused this MitID identity ... private organisation`, er det fordi din private MitID er tilknyttet en privat organisation (fx en virksomhed). Unilogin viser i så fald beskeden "Du er tilknyttet en privat organisation. Du skal vælge "MitID for privat organisation", som findes under "Lokalt login" i Loginvælgeren."
->
-> **Baggrunden:** Styrelsen for It og Læring (STIL) må kun bruge NemLog-in som MitID-broker til myndighedsopgaver. Derfor skal brugere tilknyttet private organisationer, som tidligere loggede ind på Unilogin-tjenester via NemLog-in, fra oktober 2025 vælge en anden broker ved login til tjenester uden myndighedsopgave: **Lokalt login → MitID for privat organisation**. Privat- og friskoler er ikke omfattet. Se STIL's side [Tilpasning af login-flowet for private organisationer](https://viden.stil.dk/spaces/OFFSKOLELOGIN/pages/299958860/Tilpasning+af+login-flowet+for+private+organisationer). Siden nævner ikke Aula, men Aula viser samme besked.
->
-> **Hvad flaget gør:** I en browser vælger man selv "Lokalt login" og så "MitID for privat organisation". Flaget gør det samme for dig: `aula login` sender `showIdpList` ("Lokalt login") og vælger derefter `selectedIdp=nemlogin3_privat`, og bagefter sendes SAML-svaret til brokerens `nemlogin3_privat`-endpoint i stedet for `nemlogin3`. Uden flaget er login uændret.
->
-> ```sh
-> aula login --idp private-organisation
-> ```
->
-> STIL's vejledning siger, at man skal indtaste sit CPR-nummer første gang man vælger "MitID for privat organisation". `aula login` har intet CPR-trin, og det er ikke afprøvet, hvad der sker for en bruger, der endnu ikke har gjort det. Fejler login for dig lige efter MitID-godkendelsen, så prøv først at logge ind på Unilogin i en browser med den valgmulighed (og skriv gerne i issue #114).
-
-B. *Eksportér tokens fra din Mac (eller fra hvor du allerede er logget ind).* macOS Keychain kan ikke flyttes mellem maskiner, så `aula tokens export` re-krypterer dem til en bærbar fil-bundle.
-
-```sh
-# På din Mac
-aula tokens export ~/aula-bundle
-
-# Flyt til serveren — bundle indeholder live credentials, behandl som
-# adgangskoder. SSH krypterer i transit.
-scp ~/aula-bundle/tokens.json ~/aula-bundle/.key \
-    aula:/var/lib/aula-mcp/
-
-# Slet bundle på din Mac når du er færdig
-rm -rf ~/aula-bundle
-```
-
-Eller på serveren: `aula tokens import ~/aula-bundle` hvis du vil have CLI'en til at lægge filerne det rigtige sted.
-
-Eksempel `systemd`-unit i `/etc/systemd/system/aula-mcp.service`:
-
-```ini
-[Unit]
-Description=aula-mcp server
-After=network.target
-
-[Service]
-Type=simple
-User=aula
-ExecStart=/usr/local/bin/aula-mcp
-Environment=AULA_MCP_PORT=7878
-Environment=AULA_MCP_HOST=127.0.0.1
-Environment=AULA_MCP_DIR=/var/lib/aula-mcp
-Environment=AULA_MCP_KEY=<en lang hex-streng eller passphrase>
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Aktivér med `systemctl enable --now aula-mcp`. Tjek `journalctl -u aula-mcp -f` for logs.
-
-### Mulighed 2: Bag en authenticeret reverse proxy (familien tilgår fra mobilen)
-
-Default binder serveren kun til `127.0.0.1`. For at familien (eller dig selv på telefonen via VPN) skal kunne ramme den, sæt en reverse proxy foran med authentication. Eksempel med [Caddy](https://caddyserver.com):
-
-```caddyfile
-aula.dithjem.dk {
-    basicauth {
-        familie $2a$14$<bcrypt-hash>
-    }
-    reverse_proxy 127.0.0.1:7878
-}
-```
-
-`AULA_MCP_HOST` forbliver `127.0.0.1` — Caddy står for TLS, basic auth, rate limit. Det er Caddy der er på det offentlige internet, ikke selve MCP-serveren.
-
-> ⚠️ Hvis du *skal* exposé serveren direkte (springe proxy-laget over) skal du eksplicit sætte `AULA_MCP_ALLOW_REMOTE=1` — det er en kontrolleret, tilsigtet handling, ikke et uheld.
-
-### Mulighed 3: Home Assistant add-on
-
-Den nemmeste vej for HA-brugere. Add-on'en pakker `aula-mcp` ind så den kører som en del af din HA-installation og er tilgængelig fra HA's Voice/Assist + alle dine HA-automatiseringer. Hvis du har **Nabu Casa**, åbner det også for sikker fjernadgang via deres tunnel.
-
-**👉 Fuld guide: [`docs/home-assistant.md`](./docs/home-assistant.md)** — installation, MitID-login, MCP-integration, valg af LLM, og stemmeopsætning.
-
-Korte stik:
-
-- Et-klik install: [![Open your Home Assistant instance and add the aula-mcp add-on repository.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https://github.com/Casperjuel/aula-mcp)
-- `aula-mcp` taler både Streamable HTTP (`/mcp`) og den ældre SSE-dialekt (`/sse`) — HA's officielle [`mcp` (client) integration](https://www.home-assistant.io/integrations/mcp/) bruger SSE.
-- Login sker inde i add-on'ens egen sidebar-UI (MitID-QR + identitetsvalg).
-
-### Mulighed 4: VPS i Tyskland (Hetzner, Coolify)
-
-Hvis du allerede har en europæisk VPS (Hetzner, Scaleway, OVH) og en domæne — så er det bare en `git clone` + `bun install` + systemd-unit som mulighed 1.
-
-### Backup & nøgle-håndtering
-
-- **Token-store**: gem en kryptert kopi af `~/.config/aula-mcp/tokens.json` + `.key` (eller Keychain-eksport på macOS). Mister du dem, skal du logge ind igen — ingen panik, men irriterende.
-- **AULA_MCP_KEY**: hvis du bruger fil-backenden i produktion, sæt en stærk `AULA_MCP_KEY` (env-var) og lad være med at committe den. Roterer du den, skal du re-loginne.
-- **Nye Aula-versioner**: Aula bumper deres API-version 1-2 gange om året. `aula-mcp` prober selv den nye version ved næste kald (intet manuelt arbejde), men hold et øje på release-noter for breaking changes der dukker op.
+Og tak til [`scaarup/aula`](https://github.com/scaarup/aula), Home Assistant-integrationen, som det meste af viden om Aulas login og API oprindeligt kommer fra.
 
 ---
 
-## Hvad er der i manifestet
+## Sådan bidrager du
 
-Agenter kalder `aula.discover` én gang og genbruger resultatet resten af sessionen. Manifestet fortæller agenten hvem brugeren er, hvilke børn man kan handle på vegne af, hvilke tredjeparts-widgets skolerne har konfigureret, og hvilke MCP-tools der skal kaldes:
+Alle bidrag er velkomne, også de små:
 
-![aula.discover-manifest pretty-printet](./docs/demos/discover.gif)
+- **Meld en fejl.** Åbn et [issue](https://github.com/Casperjuel/aula-mcp/issues) og vedhæft gerne output fra `pnpm aula doctor` eller `pnpm aula whoami`. Erstat børnenes navne med "barn 1", "barn 2", før du poster.
+- **Foreslå en idé.** Hvad mangler du i hverdagen? Beskriv situationen, ikke kun løsningen.
+- **Send en rettelse.** Kør `pnpm typecheck && pnpm lint && bun test` før du åbner en PR. [CONTRIBUTING.md](./CONTRIBUTING.md) beskriver repo-layout, konventioner og hvordan man tilføjer en ny leverandør-integration.
+- **Tilføj en leverandør.** Bruger din skole en widget, vi ikke understøtter endnu? Det er det mest værdifulde bidrag.
 
-Form:
+Nye funktioner skal holde sig inden for principperne under [Vigtigt at vide](#vigtigt-at-vide): kun læsning som standard, ingen lagring af børnenes data, og aldrig mere adgang end forælderen selv har.
 
-```ts
-{
-  user: { name, username, identityName? },
-  children: [{ id, name, userId?, institution: { id, name?, code? } }],
-  apiVersion: 23,
-  tokens: { expires_at, seconds_remaining },
-  detectedWidgets: ['0001', '0029', '0030'],   // fra Aula's pageConfiguration
-  capabilities: {
-    profiles:      { summary, tools: ['aula.profiles.list'] },
-    presence:      { summary, tools: ['aula.presence.today', 'aula.presence.templates'] },
-    calendar:      { summary, tools: ['aula.calendar.events'] },
-    messages:      { summary, tools: ['aula.messages.list_threads', 'aula.messages.get_thread'] },
-    notifications: { summary, tools: ['aula.notifications.list'] },
-    posts:         { summary, tools: ['aula.posts.list'] },
-    ugeplan:       { summary, tools: ['aula.ugeplan.easyiq'] },          // kun den detekterede vendor
-    opgaver:       { summary, tools: ['aula.opgaver.minuddannelse'] },
-    ugebrev:       { summary, tools: ['aula.ugebrev.minuddannelse'] },
-    huskelisten:   { summary, tools: ['aula.huskelisten.systematic'] }
-  },
-  usage: {
-    cache, nameResolution, pickOne, timeWindows, language
-  },
-  rawRequestEnabled: false,
-  writeEnabled: false
-}
-```
-
-`capabilities[area].tools[0]` er altid det rigtige tool at kalde — når en skoles widgets detekteres, listes kun den matchende vendor, så agenten ikke famler ud over flere providers. Det inline `usage`-blok fortæller agenten hvordan den skal opføre sig (cache manifestet, fuzzy-match børnenavne, default til Europe/Copenhagen, svar på brugerens sprog).
-
-### Komme/gå — sæt afleverings- og hentetider
-
-`aula-mcp` er read-only som standard. Sætter du `AULA_MCP_WRITE=1`, registreres ét ekstra tool — `aula.presence.set_template` — der kan oprette eller overskrive et barns komme/gå-skabelon for én dag: afleveringstid, hentetid, henteform (`picked_up_by` "Hentes af", `self_decider` "Selvbestemmer", `send_home` "Sendes hjem", `go_home_with` "Går hjem med") og evt. en ugentlig gentagelse. Læse-toolet `aula.presence.templates` viser den nuværende plan og er altid slået til. Skrive-toolet rører rigtige data i Aula, så det sidder bevidst bag et flag — en agent skal ikke kunne omlægge dit barns hentetid uden at du har slået det til. `writeEnabled` i manifestet afspejler om flaget er sat.
+Sikkerhedsproblemer: skriv til **info@casperjuel.dk** i stedet for at åbne et offentligt issue, se [SECURITY.md](./SECURITY.md). Bidragydere følger vores [Code of Conduct](./CODE_OF_CONDUCT.md).
 
 ---
 
-## CLI-kommandoer
+## Dokumentation
 
-```
-aula login [--username <user>] [--method APP|CODE_TOKEN] [--idp mitid|private-organisation] [--debug] [--transcript <file>]
-aula status [--json]
-aula whoami [--json]
-aula doctor [--json] [--verbose]
-aula log [--last N] [--json]
-aula transcript {list|view <file>|prune} [--json] [--keep N] [--dry-run]
-aula logout
-aula --help
-```
-
-| Kommando | Hvad den gør |
-| -------- | ------------ |
-| `aula login` | Kører hele MitID-flowet (APP-metoden er default — scan QR med MitID-appen). Gemmer tokens. `--idp private-organisation` logger ind via "Lokalt login" → "MitID for privat organisation" (til MitID-identiteter knyttet til en privat organisation, se #114). `--debug` opfanger en saneret wire-transcript så fejl er diagnoserbare. |
-| `aula status` | Viser om der er tokens, deres udløbstid og den aktive identitet. Kontakter ikke netværket. Exit-kode 1 hvis der ingen tokens er. |
-| `aula whoami` | Indlæser tokens (refresher hvis nødvendigt), kalder `getProfilesByLogin` + `getProfileContext`. Smoke-test af at hele auth + client-pipelinen virker. |
-| `aula doctor` | Kører hvert read-endpoint igennem og rapporterer per-call status med svartid. Det hurtigste "virker det her?"-tjek. `--verbose` dumper wire-transcripten inline ved fejl. |
-| `aula log` | Seneste login-forsøg (success/failure, timestamps, fejlklasse). |
-| `aula transcript` | Inspicér opfangede `--debug`-transcripts; `prune` beholder de seneste N (default 10). |
-| `aula logout` | Sletter de gemte tokens. Krypteringsnøglen beholdes så næste login genbruger den. |
-
-Komplet hjælp med eksempler: `pnpm aula --help`
-
-![aula --help](./docs/demos/help.gif)
-
----
-
-## Konfiguration
-
-### Hvor tokens gemmes
-
-| Platform | Default | Override |
-| -------- | ------- | -------- |
-| macOS | Keychain (`security` CLI; service `aula-mcp`, account `tokens`) | `AULA_MCP_NO_KEYCHAIN=1` falder tilbage til fil-backenden |
-| Linux / Windows | AES-256-GCM-krypteret fil i `~/.config/aula-mcp/tokens.json` | `AULA_MCP_KEY=<hex|passphrase>` for krypteringsnøglen (ellers genereret i `~/.config/aula-mcp/.key`, `chmod 600`) |
-
-### Server-miljøvariabler
-
-| Variabel | Default | Effekt |
-| -------- | ------- | ------ |
-| `AULA_MCP_PORT` | `7878` | Bind-port. |
-| `AULA_MCP_HOST` | `127.0.0.1` | Bind-interface. Nægter ikke-loopback medmindre `AULA_MCP_ALLOW_REMOTE=1`. |
-| `AULA_MCP_DIR` | `~/.config/aula-mcp` | Konfig-mappe (fil-backend + transcripts + login-log). |
-| `AULA_MCP_RAW=1` | off | Aktiverer `aula.raw_request` escape-hatch-toolet. |
-| `AULA_MCP_WRITE=1` | off | Aktiverer skrive-tools (`aula.presence.set_template` — sæt komme/gå-tider; `aula.messages.reply` — svar i en tråd, altid først som forhåndsvisning). Serveren er read-only uden den. |
-| `AULA_MCP_KEEPALIVE=0` | on | Slår baggrunds-fornyelsen af access token fra. Som standard tjekker serveren hvert 5. minut og fornyer tokenet når der er under 15 minutter tilbage, så refresh-kæden holdes varm selv uden tool-kald. Forlænger et MitID-login, men kan ikke gøre det permanent. |
-| `AULA_MCP_LOG=1` | off | Verbose console-logs fra auth/client-lagene (samme redaktion som wire-transcripts). |
-| `AULA_MCP_TRACE_FILE` | off | Sti til en JSONL-wire-trace: hvert HTTP-kald serveren laver skrives som én linje, hvor tokens og session-id'er er fjernet (samme redaktion som `aula login --debug`). **Indholdet fjernes ikke:** beskeder, opslag og børnenes data står i klartekst i filen, ukrypteret, også når token-lageret er krypteret. Brug den kun til fejlsøgning, slå den fra igen og slet filen bagefter. Filen oprettes `0600` (en eksisterende fil strammes til `0600`) og roteres ikke. En sti, der ikke kan skrives, stopper opstarten. Kun HTTP-serveren (`/mcp`, `/sse`); stdio-serveren ignorerer variablen. |
-| `AULA_MCP_ALLOW_REMOTE=1` | off | Tillader at binde til ikke-loopback adresser (fx bag en reverse proxy). |
-| `AULA_MCP_TOKEN` | off | Delt hemmelighed, som `/mcp` og `/sse` kræver, enten som `Authorization: Bearer <token>` eller `?token=<token>` i URL'en (til klienter, der kun tager en URL, fx Home Assistant). Anbefales, når serveren kan nås fra netværket; uden den advarer serveren ved opstart. |
-
-### Wire-transcripts
-
-`--debug`-tilstand tee'r en JSONL-transcript af hvert HTTP-request/response til `~/.config/aula-mcp/transcripts/login-<timestamp>.jsonl`. Cookies, OAuth/SAML-payloads, MitID-auth-koder, adgangskoder, M1, flowValueProof, `access_token`-query-parameter og andre hemmelige felter bliver alle redaktet (`<redacted N chars>`). Transcripten kan trygt vedhæftes en GitHub-issue.
-
-`aula transcript view <file>` pretty-printer en af dem.
-
-Den samme redaktion gælder console-logs fra `AULA_MCP_LOG=1` og `aula login --debug` — request-URL'er bliver renset, før de skrives, så `access_token`-query-parameteren aldrig lander i en terminal-log.
-
----
-
-## Arkitektur
-
-```
-packages/
-  aula-auth/    — MitID + 3072-bit SRP-6a + OAuth/SAML-kæde + token-store + wire-trace
-  aula-client/  — Aula REST API + version-probing + integrations-plugins
-  mcp-server/   — Hono + @modelcontextprotocol/sdk + aula.discover + 11 capability-tools
-apps/
-  cli/          — aula login/status/whoami/doctor/log/transcript/logout
-```
-
-Cross-package-imports bruger workspace-navnet (`@aula-mcp/aula-auth`); Bun resolver `.ts` direkte, så der er intet build-trin i dev. `tsc -p tsconfig.json --noEmit` kører i CI til ren type-checking.
-
-| Lag | Status | Noter |
-| --- | ------ | ----- |
-| `@aula-mcp/aula-auth` | ✅ unit-testet + live-verificeret | MitID APP + CODE_TOKEN + PASSWORD; macOS Keychain eller AES-GCM-fil. |
-| `@aula-mcp/aula-client` | ✅ unit-testet | Native Aula API + EasyIQ / EasyIQ SkolePortal / Meebook / Min Uddannelse / Systematic-plugins. |
-| `@aula-mcp/mcp-server` | ✅ unit-testet + live-verificeret med Claude Code | Streamable HTTP-transport, stateful session. Single-user, loopback by default. |
-| `apps/cli` | ✅ unit-testet | QR-rendering, debug-transcripts, JSONL login-log. |
-
-`@aula-mcp/aula-auth` og `@aula-mcp/aula-client` bruger kun Web-standarder + `node:crypto` + `node:child_process` — de kører på Node ≥ 20 såvel som Bun. MCP-serveren bruger `Bun.serve` og er Bun-only. CLI'en bruger Bun's TS-support og shipper via `bun build --compile`. For at bruge libraries fra et Node-script, se [`examples/script/`](./examples/script/).
-
-Detaljeret design-rationale: [docs/architecture.md](./docs/architecture.md).
-
----
-
-## Rettelser fra Aula-issues
-
-Et par issues fra `scaarup/aula`s tracker som jeg har taget højde for:
-
-| Upstream issue / PR | Hvad koden gør |
-| ------------------- | ----------- |
-| [#311](https://github.com/scaarup/aula/issues/311) — sensor dør når widget-JWT'en udløber | `WidgetTokenManager.withRetry` detekterer `{"message":"JWT-Token expired..."}` (samt 401/403) og refresher én gang før retry. |
-| [#246, #248](https://github.com/scaarup/aula/issues/246) — Aula API-version drifter (v22 → v23 mid-life) | `AulaClient` prober versioner lazily, retry én gang ved 410, kalder `onApiVersionChanged` ved bumps. |
-| [#310](https://github.com/scaarup/aula/issues/310) — RelayState mangler i Level-3 SAML-svar | `extractSamlForm` returnerer `hadRelayState: false` og en tom string i stedet for at kaste. |
-| [#306, #287](https://github.com/scaarup/aula/issues/306) — `post-broker-login` returnerer 200 med bekræftelses-form i stedet for 302 | `detectConfirmationForm` finder `button#confirmation-button`, submitter dens form og fortsætter. |
-| [#290, #351](https://github.com/scaarup/aula/issues/351) — `password`/`token` krævet for auth-metoder der ikke har brug for det | `AulaLoginOptions` kræver kun felter pr. valgt `method`. APP-metoden skal ikke have password. |
-| [PR #352](https://github.com/scaarup/aula/pull/352) — EasyIQ SkolePortal (widget 0128) | Implementeret som `EasyIqSkoleportalClient` + `aula.ugeplan.easyiq_skoleportal` MCP-tool. Per-barn auth + dansk-entity-decode. |
-| Følsomme beskeder (`status.code` 403) | Surfaced som typed `AulaStepUpRequiredError`; MCP-tool returnerer struktureret `step_up_required` JSON i stedet for tomme data. |
-
----
-
-## Fejlfinding
-
-| Symptom | Sandsynlig årsag / fix |
-| ------- | ---------------------- |
-| `aula login` hænger efter username-prompt | MitID-appen er ikke åbnet endnu, eller QR-koderne er ikke renderet (terminal for smal). Sørg for at terminalen er ≥ 80 kolonner. |
-| `aula login` fejler med "Unilogin refused this MitID identity ... private organisation" | Dit MitID er knyttet til en privat organisation, og Unilogin vil have login via "Lokalt login" → "MitID for privat organisation". Kør `aula login --idp private-organisation`. |
-| `Aula is down for maintenance` (login eller token-refresh) | Aula er lukket for opdatering og viser "Aula bliver opdateret". Ikke en fejl i aula-mcp — se [aulainfo.dk/driftstatus](https://aulainfo.dk/driftstatus) og prøv igen bagefter. Gemte tokens slettes ikke. |
-| `Login failed: MitID initialize failed (status …)` | nemlog-in.mitid.dk er ikke tilgængelig eller returnerede en fejl. Kør igen med `--debug` og inspicér transcripten. |
-| `Login failed: APP poll error: …` | MitID-appen afviste eller annullerede. Tjek at MitID-appen er logget ind på din konto. |
-| `Login failed: appProve failed (status …)` | Sjælden — MitID afviste SRP-proof'et. Kør igen med `--debug` og inspicér `~/.config/aula-mcp/transcripts/login-<timestamp>.jsonl`. |
-| `aula whoami` → `step_up_required` for beskeder | En specifik tråd er følsom (Aula returnerer 403). Kør `aula login` igen for at re-etablere en step-up-session, prøv så igen. |
-| `aula doctor` siger `Aula API v22 → 410` | API-versionen er bumpet. Kør `aula doctor` igen — `AulaClient` prober frem og husker. |
-| `aula status` viser `expired N min ago` | Tokens er udløbet siden sidste brug. Et hvilket som helst read-kald (eller `aula doctor`) refresher dem automatisk. |
-| MCP-server: `Refusing to bind to non-loopback address` | Du har sat `AULA_MCP_HOST` til `0.0.0.0` eller lignende. Serveren er single-user; alle der kan ramme `/mcp` bliver dig. Sæt `AULA_MCP_ALLOW_REMOTE=1` hvis du forstår implikationerne. |
-
-Når noget fejler er JSONL-transcripten i `~/.config/aula-mcp/transcripts/login-<timestamp>.jsonl` (efter `--debug`) det første sted at kigge. `aula transcript view <file>` pretty-printer den.
-
----
-
-## Udvikling
-
-```sh
-pnpm install          # installér alt
-pnpm typecheck        # tsc -p tsconfig.json --noEmit
-pnpm lint             # biome check .
-pnpm lint:fix         # biome check --write .
-pnpm test             # bun:test-suiterne (248 cases)
-pnpm test:watch       # re-run ved ændring
-```
-
-Alle andre top-level-scripts: `pnpm aula <cmd>`, `pnpm mcp`, `pnpm mcp:stdio`, `pnpm status`.
-
----
-
-## Bidrag
-
-Se [CONTRIBUTING.md](./CONTRIBUTING.md) for repo-layout, konventioner og en guide til at tilføje integrations-plugins. Bidragydere accepterer at følge [Code of Conduct](./CODE_OF_CONDUCT.md). Sikkerhedsproblemer: skriv venligst til **info@casperjuel.dk** i stedet for at åbne en offentlig issue — se [SECURITY.md](./SECURITY.md).
-
----
-
-## Privatliv & jura
-
-MitID-credentials og OAuth-tokens bliver på din maskine. Serveren binder kun til `localhost` som default. Ingen telemetri. Wire-tracen er opt-in (`--debug`) og hvert kendt-hemmeligt felt redaktes inden noget skrives til disk.
-
-Selve dataen (beskeder, ugeplaner, børnenavne osv.) går videre til den MCP-klient du tilkobler. Hvor klienten sender den hen er klientens sag, ikke serverens — se top-disclaimeren.
-
-Brug projektet til dine egne børns data — log ind som dig selv med din egen MitID; brug det ikke til at tilgå nogen andens konto.
-
-> **Forbehold.** Dette projekt er ikke tilknyttet, godkendt af eller sponsoreret af KMD A/S, Netcompany A/S eller Aula-konsortiet. *Aula* er et varemærke tilhørende sin respektive ejer; navnet bruges her udelukkende til at identificere hvad denne software taler med.
+| | |
+| --- | --- |
+| [Forbind en AI](./docs/connect.md) | Claude Code, Claude Desktop, claude.ai, stdio |
+| [Home Assistant](./docs/home-assistant.md) | Add-on, login, Assist og Voice |
+| [Self-hosting](./docs/self-hosting.md) | Pi, NAS, VPS, reverse proxy, backup |
+| [Værktøjer](./docs/tools.md) | `aula.discover`-manifestet og alle tools, inkl. skrive-tools |
+| [CLI](./docs/cli.md) | `aula login`, `doctor`, `whoami` m.fl. |
+| [Konfiguration](./docs/configuration.md) | Miljøvariabler, token-lager, debug-transcripts |
+| [Fejlfinding](./docs/troubleshooting.md) | Kendte fejl og løsninger |
+| [Arkitektur](./docs/architecture.md) | Hvorfor projektet er bygget, som det er |
 
 ---
 
 ## Licens
 
-[MIT](./LICENSE).
+[MIT](./LICENSE). *Aula* er et varemærke tilhørende sin respektive ejer; navnet bruges kun til at beskrive, hvad softwaren taler med. Projektet er ikke tilknyttet, godkendt af eller sponsoreret af KMD A/S, Netcompany A/S eller Aula-konsortiet.

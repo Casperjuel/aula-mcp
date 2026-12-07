@@ -295,7 +295,7 @@ Klik **Start login** igen.
 
 ## Næste skridt
 
-- [README.md](../README.md) — hovedguide, CLI-kommandoer, arkitektur.
+- [README.md](../README.md) — overblik og principper. CLI: [cli.md](./cli.md), konfiguration: [configuration.md](./configuration.md).
 - [homeassistant-addon/README.md](../homeassistant-addon/README.md) —
   add-on-specifikke detaljer + opsætning.
 - [docs/architecture.md](./architecture.md) — hvordan auth-laget, MCP-laget

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { consoleLogger, silentLogger, stderrLogger } from './logger.ts';
 
 /**
- * The README tells people a `--debug` trace (and `AULA_MCP_LOG=1` output) is
+ * The docs (docs/configuration.md) tell people a `--debug` trace (and `AULA_MCP_LOG=1` output) is
  * safe to attach to a GitHub issue. These tests hold the sinks to that
  * promise: no bearer token, in a meta field or inside a URL, may reach the
  * console or stderr.

@@ -1,6 +1,6 @@
 # Architecture
 
-Design rationale for the choices that aren't obvious from reading the code. The README covers _what_ the project does; this doc covers _why_ it's shaped this way.
+Design rationale for the choices that aren't obvious from reading the code. The [README](../README.md) covers _what_ the project does; this doc covers _why_ it's shaped this way.
 
 ## Why a monorepo
 
@@ -87,7 +87,7 @@ The convention is documented in `examples/claude-config/README.md`: tell the age
 
 ## Bake-ins from upstream issues
 
-The Python reference has accumulated lessons in its issue tracker. The README has the full table; the rationales here:
+The Python reference has accumulated lessons in its issue tracker. The [table below](#upstream-issues-fra-scaarupaula) has the issue links; the rationales here:
 
 - **#311 — widget JWT goes dead.** The `getAulaToken` response is a short-lived JWT for a third-party widget (Min Uddannelse, EasyIQ, Meebook, Systematic). When it expires the upstream returns a JSON body with `{"message":"JWT-Token expired..."}` and a 200 status (not a 401), so naive callers don't notice. `WidgetTokenManager.withRetry` runs the call, detects the expiry shape, refreshes once, and retries. Implemented inside the manager, not at every call site, so plugin authors can't forget.
 - **#246, #248 — API version drifts.** Aula's `/api/v{N}/` constant bumps every few months. `AulaClient` probes lazily on first use, retries once on `410` mid-session, and fires an `onApiVersionChanged` callback so consumers can log it.
@@ -96,7 +96,7 @@ The Python reference has accumulated lessons in its issue tracker. The README ha
 - **#290, #351 — `password`/`token` required for auth methods that don't need them.** APP method needs no password, only a username + the QR scan. `AulaLoginOptions` only demands fields that the chosen `method` actually uses.
 - **Sensitive messages (status.code 403).** Aula's messaging API returns `status.code = 403` for sensitive threads that need MitID step-up. We surface this as a typed `AulaStepUpRequiredError`; the MCP tool returns a structured `step_up_required` JSON instead of empty data, which is what the agent actually needs to react.
 
-See the README's table for issue links.
+See the [table below](#upstream-issues-fra-scaarupaula) for issue links.
 
 ## Wire-trace + sanitisation
 
@@ -119,3 +119,39 @@ The redacted form is `<redacted N chars>` where `N` is the original length, so t
 ## Where this leaves us
 
 v0.1 is built and unit-tested. The next step is exercising the live MitID flow end-to-end and catching whatever didn't survive contact with reality. The wire-trace tooling exists precisely to make that loop short.
+
+## Pakker og status
+
+```
+packages/
+  aula-auth/    — MitID + 3072-bit SRP-6a + OAuth/SAML-kæde + token-store + wire-trace
+  aula-client/  — Aula REST API + version-probing + integrations-plugins
+  mcp-server/   — Hono + @modelcontextprotocol/sdk + aula.discover + 11 capability-tools
+apps/
+  cli/          — aula login/status/whoami/doctor/log/transcript/logout
+```
+
+Cross-package-imports bruger workspace-navnet (`@aula-mcp/aula-auth`); Bun resolver `.ts` direkte, så der er intet build-trin i dev. `tsc -p tsconfig.json --noEmit` kører i CI til ren type-checking.
+
+| Lag | Status | Noter |
+| --- | ------ | ----- |
+| `@aula-mcp/aula-auth` | ✅ unit-testet + live-verificeret | MitID APP + CODE_TOKEN + PASSWORD; macOS Keychain eller AES-GCM-fil. |
+| `@aula-mcp/aula-client` | ✅ unit-testet | Native Aula API + EasyIQ / EasyIQ SkolePortal / Meebook / Min Uddannelse / Systematic-plugins. |
+| `@aula-mcp/mcp-server` | ✅ unit-testet + live-verificeret med Claude Code | Streamable HTTP-transport, stateful session. Single-user, loopback by default. |
+| `apps/cli` | ✅ unit-testet | QR-rendering, debug-transcripts, JSONL login-log. |
+
+`@aula-mcp/aula-auth` og `@aula-mcp/aula-client` bruger kun Web-standarder + `node:crypto` + `node:child_process` — de kører på Node ≥ 20 såvel som Bun. MCP-serveren bruger `Bun.serve` og er Bun-only. CLI'en bruger Bun's TS-support og shipper via `bun build --compile`. For at bruge libraries fra et Node-script, se [`examples/script/`](../examples/script/).
+
+## Upstream-issues fra scaarup/aula
+
+Et par issues fra `scaarup/aula`s tracker som jeg har taget højde for:
+
+| Upstream issue / PR | Hvad koden gør |
+| ------------------- | ----------- |
+| [#311](https://github.com/scaarup/aula/issues/311) — sensor dør når widget-JWT'en udløber | `WidgetTokenManager.withRetry` detekterer `{"message":"JWT-Token expired..."}` (samt 401/403) og refresher én gang før retry. |
+| [#246, #248](https://github.com/scaarup/aula/issues/246) — Aula API-version drifter (v22 → v23 mid-life) | `AulaClient` prober versioner lazily, retry én gang ved 410, kalder `onApiVersionChanged` ved bumps. |
+| [#310](https://github.com/scaarup/aula/issues/310) — RelayState mangler i Level-3 SAML-svar | `extractSamlForm` returnerer `hadRelayState: false` og en tom string i stedet for at kaste. |
+| [#306, #287](https://github.com/scaarup/aula/issues/306) — `post-broker-login` returnerer 200 med bekræftelses-form i stedet for 302 | `detectConfirmationForm` finder `button#confirmation-button`, submitter dens form og fortsætter. |
+| [#290, #351](https://github.com/scaarup/aula/issues/351) — `password`/`token` krævet for auth-metoder der ikke har brug for det | `AulaLoginOptions` kræver kun felter pr. valgt `method`. APP-metoden skal ikke have password. |
+| [PR #352](https://github.com/scaarup/aula/pull/352) — EasyIQ SkolePortal (widget 0128) | Implementeret som `EasyIqSkoleportalClient` + `aula.ugeplan.easyiq_skoleportal` MCP-tool. Per-barn auth + dansk-entity-decode. |
+| Følsomme beskeder (`status.code` 403) | Surfaced som typed `AulaStepUpRequiredError`; MCP-tool returnerer struktureret `step_up_required` JSON i stedet for tomme data. |
