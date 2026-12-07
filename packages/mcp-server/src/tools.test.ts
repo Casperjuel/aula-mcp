@@ -529,6 +529,19 @@ describe('extractPostLinks', () => {
     expect(extractPostLinks(html)).toEqual([{ kind: 'link', url: 'https://x.dk', text: '1' }]);
   });
 
+  test('stays fast on malformed HTML (no catastrophic backtracking)', () => {
+    const t = performance.now();
+    extractPostLinks('<a href="x" '.repeat(20_000));
+    extractPostLinks('<img src="'.repeat(20_000));
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+
+  test('reads unquoted and upper-case attributes', () => {
+    expect(extractPostLinks('<A HREF=https://u.dk/x>Ud&amp;flugt</A>')).toEqual([
+      { kind: 'link', url: 'https://u.dk/x', text: 'Ud&flugt' },
+    ]);
+  });
+
   test('slimPost adds links only when there are some', () => {
     expect('links' in slimPost({ id: 1, content: { html: '<p>hej</p>' } })).toBe(false);
     expect(

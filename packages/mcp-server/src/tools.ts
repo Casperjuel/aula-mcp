@@ -346,12 +346,31 @@ export function extractPostLinks(html: string): PostLink[] {
     seen.add(link.url);
     out.push(link);
   };
-  for (const m of html.matchAll(/<a\b[^>]*?\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi)) {
-    const text = htmlToText(m[3] ?? '');
-    add({ kind: 'link', url: decodeHtmlEntities(m[2] ?? '').trim(), ...(text ? { text } : {}) });
-  }
-  for (const m of html.matchAll(/<img\b[^>]*?\bsrc\s*=\s*(["'])(.*?)\1/gi)) {
-    add({ kind: 'image', url: decodeHtmlEntities(m[2] ?? '').trim() });
+  // Linear scan: `[^<>]*` stops at the next tag, so malformed HTML (unclosed
+  // tags, stray quotes) can't make the regex backtrack across the whole post.
+  const lower = html.toLowerCase();
+  for (const m of html.matchAll(/<(a|img)\b([^<>]*)>/gi)) {
+    if (out.length >= 20) break;
+    const tag = (m[1] ?? '').toLowerCase();
+    const attrs = m[2] ?? '';
+    const attr = tag === 'a' ? 'href' : 'src';
+    const v = new RegExp(`\\b${attr}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, 'i').exec(
+      attrs,
+    );
+    const raw = v?.[1] ?? v?.[2] ?? v?.[3];
+    if (!raw) continue;
+    const url = decodeHtmlEntities(raw).trim();
+    if (tag === 'img') {
+      add({ kind: 'image', url });
+      continue;
+    }
+    // Anchor text runs to the next `</a`, bounded so a missing close tag
+    // can't pull in the rest of the post.
+    const textStart = (m.index ?? 0) + m[0].length;
+    const close = lower.indexOf('</a', textStart);
+    const text =
+      close === -1 || close - textStart > 2000 ? '' : htmlToText(html.slice(textStart, close));
+    add({ kind: 'link', url, ...(text ? { text } : {}) });
   }
   return out;
 }
