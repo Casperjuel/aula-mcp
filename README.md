@@ -30,7 +30,9 @@
 
 TypeScript + Bun + Hono. Bygget på skuldrene af [`scaarup/aula`](https://github.com/scaarup/aula) (Python/Home Assistant). Stadig i bevægelse — tools kan ændre signatur, kommandoer kan blive omdøbt, og enkelte vendor-integrationer er kun testet mod ét sæt skoler.
 
-![Claude Code spørger om næste uges ugeplan](./docs/demos/claude-code.gif)
+![En agent bygget på Hermes svarer på "hvad skal børnene huske i morgen?" med aula-mcp og lægger påmindelser i familiekalenderen](./docs/demos/agent.gif)
+
+*En familieagent bygget på Hermes læser Aula via aula-mcp og lægger selv påmindelser i sin egen kalender og på en køkkenskærm. aula-mcp læser kun fra Aula; kalenderen og skærmen er agentens egne værktøjer. Børn og indhold er opdigtede.*
 
 ---
 
@@ -103,6 +105,8 @@ pnpm mcp
 ---
 
 ## Forbind til Claude Code (eller claude.ai)
+
+![Claude Code spørger om næste uges ugeplan](./docs/demos/claude-code.gif)
 
 ### Claude Code
 
