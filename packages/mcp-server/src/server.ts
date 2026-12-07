@@ -39,8 +39,10 @@
  *                                GET /sse requests get 503'd (default 16)
  *   AULA_MCP_SSE_IDLE_MS       — evict /sse sessions idle for >this many ms
  *                                (default 300_000 = 5 min)
- *   AULA_MCP_HTTP_MAX_SESSIONS — max concurrent /mcp sessions before new
- *                                initialize requests get 503'd (default 16)
+ *   AULA_MCP_HTTP_MAX_SESSIONS — max concurrent /mcp sessions (default 16).
+ *                                When full, a new initialize evicts the least
+ *                                recently active idle session; 503 only if
+ *                                every session has a request in flight.
  *   AULA_MCP_HTTP_IDLE_MS      — evict /mcp sessions idle for >this many ms
  *                                (default 300_000 = 5 min)
  *   AULA_MCP_INGRESS_PORT     — if set, also boots the in-addon setup/login UI
@@ -57,6 +59,7 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { AulaContext } from './aula-context.ts';
 import { isMcpRequestAuthorized, resolveMcpToken } from './mcp-auth.ts';
+import { pickEvictableSession } from './session-evict.ts';
 import { createMcpApp, type McpApp } from './setup.ts';
 import { createSetupApp } from './setup-ui.ts';
 import { HonoSseTransport } from './sse-transport.ts';
@@ -127,6 +130,8 @@ interface StreamableHttpSession {
   transport: WebStandardStreamableHTTPServerTransport;
   app: McpApp;
   lastActivityAt: number;
+  /** Requests currently being handled; a busy session is never evicted. */
+  inFlight: number;
 }
 
 const HTTP_MAX_SESSIONS = Math.max(1, Number(process.env.AULA_MCP_HTTP_MAX_SESSIONS ?? 16));
@@ -212,13 +217,33 @@ async function handleMcp(request: Request): Promise<Response> {
     }
 
     session.lastActivityAt = Date.now();
-    return session.transport.handleRequest(request);
+    session.inFlight++;
+    try {
+      return await session.transport.handleRequest(request);
+    } finally {
+      session.inFlight--;
+      session.lastActivityAt = Date.now();
+    }
   }
 
   // A request without a session ID can only start a new session.
   //
   // We create a fresh McpApp + transport here. The transport itself validates
   // that the request is a valid MCP initialization request.
+  // When the map is full, make room by evicting the least recently active idle
+  // session (its client re-initialises on the next 404) rather than refusing
+  // the client connecting now. Only answer 503 if every session is busy (#179).
+  if (streamableHttpSessions.size >= HTTP_MAX_SESSIONS) {
+    const victim = pickEvictableSession(streamableHttpSessions);
+    if (victim) {
+      logger.info('aula-mcp.http.session_evicted_lru', {
+        sessionId: victim,
+        active: streamableHttpSessions.size,
+        cap: HTTP_MAX_SESSIONS,
+      });
+      await closeHttpSession(victim, 'lru');
+    }
+  }
   if (streamableHttpSessions.size >= HTTP_MAX_SESSIONS) {
     logger.warn('aula-mcp.http.session_rejected_cap', {
       active: streamableHttpSessions.size,
@@ -252,6 +277,7 @@ async function handleMcp(request: Request): Promise<Response> {
         transport,
         app: sessionApp,
         lastActivityAt: Date.now(),
+        inFlight: 0,
       });
 
       logger.info('aula-mcp.http.session_initialized', {
