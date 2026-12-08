@@ -714,7 +714,16 @@ describe('slimPostAttachment', () => {
 describe('sensitive gate on get_thread, get_attachment and notifications', () => {
   type Handler = (a: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
 
-  function tools(client: Record<string, unknown>): (name: string) => Handler {
+  function tools(
+    client: Record<string, unknown>,
+    rows: Array<Record<string, unknown>> = [{ id: 3 }],
+  ): (name: string) => Handler {
+    const withList = {
+      async getThreadsPage() {
+        return { threads: rows, page: 0, hasMorePages: false };
+      },
+      ...client,
+    };
     const handlers = new Map<string, Handler>();
     const server = {
       registerTool(name: string, _c: unknown, fn: Handler) {
@@ -723,7 +732,7 @@ describe('sensitive gate on get_thread, get_attachment and notifications', () =>
     };
     const context = {
       async getClient() {
-        return client;
+        return withList;
       },
       async getGuardianUserId() {
         return '5000';
@@ -813,5 +822,91 @@ describe('sensitive gate on get_thread, get_attachment and notifications', () =>
     expect(JSON.stringify(out[0])).not.toContain('hemmeligt');
     expect(JSON.stringify(out[0])).not.toContain('Bekymring');
     expect(out[1]?.postTitle).toBe('Juletræ');
+  });
+
+  const plainThread = {
+    subject: 'Bekymring om trivsel',
+    messages: [
+      {
+        text: { plain: 'hemmeligt' },
+        attachments: [{ file: { name: 'notat.pdf', url: 'https://example.invalid/x' } }],
+      },
+    ],
+  };
+
+  test('get_thread honours a flag that only the list row carries', async () => {
+    const get = tools({ getMessagesForThread: async () => plainThread }, [
+      { id: 3, sensitive: true },
+    ])('aula.messages.get_thread');
+    const out = await call(get, { threadId: 3 });
+    expect(out).toMatchObject({ error: 'sensitive_withheld' });
+    expect(JSON.stringify(out)).not.toContain('hemmeligt');
+  });
+
+  test('get_attachment honours a flag that only the list row carries', async () => {
+    const get = tools({ getMessagesForThread: async () => plainThread }, [
+      { id: 3, sensitive: true },
+    ])('aula.messages.get_attachment');
+    const out = await call(get, { threadId: 3, attachmentIndex: 0 });
+    expect(out).toMatchObject({ error: 'sensitive_withheld' });
+  });
+
+  test('get_attachment maps a step-up refusal to sensitive_withheld', async () => {
+    const get = tools({
+      getMessagesForThread: async () => {
+        throw new AulaStepUpRequiredError('step up');
+      },
+    })('aula.messages.get_attachment');
+    expect(await call(get, { threadId: 3, attachmentIndex: 0 })).toMatchObject({
+      readable: false,
+      error: 'sensitive_withheld',
+    });
+  });
+
+  test('list_threads remembers a thread get_thread found sensitive', async () => {
+    const tool = tools({ getMessagesForThread: async () => sensitiveThread }, [
+      { id: 3, read: true, subject: 'Bekymring om trivsel' },
+    ]);
+    await call(tool('aula.messages.get_thread'), { threadId: 3 });
+    for (const includeContent of ['none', 'unread'] as const) {
+      const out = await call(tool('aula.messages.list_threads'), { includeContent });
+      expect(JSON.stringify(out)).not.toContain('Bekymring');
+    }
+  });
+
+  test('notifications: explicit flag, known thread, deep nesting and a bare object', async () => {
+    const tool = tools({
+      getMessagesForThread: async () => sensitiveThread,
+      getNotifications: async () => ({
+        data: {
+          items: [
+            {
+              notificationEventType: 'NewMessagePrivateInbox',
+              sensitive: true,
+              title: 'A-hemmelig',
+            },
+            {
+              notificationEventType: 'NewMessagePrivateInbox',
+              threadId: 3,
+              messageText: 'B-hemmelig',
+            },
+            { notificationEventType: 'NewMessagePrivateInbox', threadId: 9, messageText: 'synlig' },
+          ],
+        },
+      }),
+    });
+    await call(tool('aula.messages.get_thread'), { threadId: 3 });
+    const text = JSON.stringify(await call(tool('aula.notifications.list'), {}));
+    expect(text).not.toContain('A-hemmelig');
+    expect(text).not.toContain('B-hemmelig');
+    expect(text).toContain('synlig');
+
+    const bare = tools({
+      getNotifications: async () => ({
+        notificationEventType: 'NewSensitiveMessagePrivateInbox',
+        title: 'C-hemmelig',
+      }),
+    })('aula.notifications.list');
+    expect(JSON.stringify(await call(bare, {}))).not.toContain('C-hemmelig');
   });
 });

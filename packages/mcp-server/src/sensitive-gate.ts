@@ -86,14 +86,47 @@ export function redactSensitiveThread(thread: Row): Row {
   return out;
 }
 
-/** Notification event types Aula uses for sensitive messages, e.g.
- *  `NewSensitiveMessagePrivateInbox`. */
-export function isSensitiveNotification(n: unknown): boolean {
-  return (
-    isRow(n) &&
-    typeof n.notificationEventType === 'string' &&
-    /Sensitive/i.test(n.notificationEventType)
-  );
+/**
+ * Thread ids seen marked sensitive from any source (list row, thread payload,
+ * step-up refusal) during this server's lifetime. Aula's flag is documented on
+ * both the list row and the thread payload, but a tool only ever sees one of
+ * them per call; remembering ids lets each tool honour what another one saw.
+ */
+export class SensitiveThreadMemory {
+  private readonly ids = new Set<number>();
+  private readonly listed = new Set<number>();
+
+  remember(id: unknown): void {
+    if (typeof id === 'number' && Number.isFinite(id)) this.ids.add(id);
+  }
+
+  has(id: unknown): boolean {
+    return typeof id === 'number' && this.ids.has(id);
+  }
+
+  /** Record that a thread's list row has been inspected for the flag. */
+  markListed(id: unknown): void {
+    if (typeof id === 'number' && Number.isFinite(id)) this.listed.add(id);
+  }
+
+  /** True once the thread's list row has been inspected. */
+  wasListed(id: unknown): boolean {
+    return typeof id === 'number' && this.listed.has(id);
+  }
+}
+
+/**
+ * A notification about a sensitive message: Aula's `NewSensitiveMessage*`
+ * event types, an explicit `sensitive: true`, or a `threadId` already known to
+ * be sensitive.
+ */
+export function isSensitiveNotification(n: unknown, memory?: SensitiveThreadMemory): boolean {
+  if (!isRow(n)) return false;
+  if (n.sensitive === true) return true;
+  if (typeof n.notificationEventType === 'string' && /Sensitive/i.test(n.notificationEventType)) {
+    return true;
+  }
+  return memory?.has(n.threadId) ?? false;
 }
 
 const NOTIFICATION_KEEP = [
@@ -117,23 +150,32 @@ export function redactSensitiveNotification(n: Row): Row {
   return out;
 }
 
-function gateList(list: unknown[]): unknown[] {
-  return list.map((n) =>
-    isSensitiveNotification(n) && isRow(n) ? redactSensitiveNotification(n) : n,
-  );
-}
+const MAX_DEPTH = 6;
 
 /**
  * Apply the notification gate to whatever `getNotifications` returned. That is
- * normally an array, but the client hands other nestings back untouched, so
- * arrays one level down in an object are gated too.
+ * normally an array, but the client hands other shapes back untouched, so the
+ * whole structure is walked: any object that looks like a sensitive
+ * notification is redacted wherever it sits. Remembers sensitive threadIds.
  */
-export function gateNotifications(list: unknown): unknown {
-  if (Array.isArray(list)) return gateList(list);
-  if (!isRow(list)) return list;
+export function gateNotifications(
+  value: unknown,
+  memory?: SensitiveThreadMemory,
+  depth = 0,
+): unknown {
+  if (Array.isArray(value)) {
+    return depth > MAX_DEPTH ? [] : value.map((v) => gateNotifications(v, memory, depth + 1));
+  }
+  if (!isRow(value)) return value;
+  if (isSensitiveNotification(value, memory)) {
+    memory?.remember(value.threadId);
+    return redactSensitiveNotification(value);
+  }
+  // Too deep to inspect: drop it rather than pass something unchecked.
+  if (depth > MAX_DEPTH) return {};
   const out: Row = {};
-  for (const [key, value] of Object.entries(list)) {
-    out[key] = Array.isArray(value) ? gateList(value) : value;
+  for (const [key, v] of Object.entries(value)) {
+    out[key] = gateNotifications(v, memory, depth + 1);
   }
   return out;
 }

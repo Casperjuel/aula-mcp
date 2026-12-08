@@ -13,6 +13,7 @@
  */
 
 import type { AulaContext } from './aula-context.ts';
+import { sensitiveAllowed } from './sensitive-gate.ts';
 
 /** A single child the user can act on behalf of. */
 export interface DiscoveredChild {
@@ -163,7 +164,7 @@ export async function buildDiscoverManifest(context: AulaContext): Promise<Disco
     detectedWidgets,
     rawRequestEnabled: process.env.AULA_MCP_RAW === '1',
     writeEnabled,
-    sensitiveEnabled: process.env.AULA_MCP_SENSITIVE === '1',
+    sensitiveEnabled: sensitiveAllowed(),
     usage: {
       cache:
         'Reuse this manifest for the rest of the session. Do not call aula.discover again unless a tool reports unknown children/widgets.',

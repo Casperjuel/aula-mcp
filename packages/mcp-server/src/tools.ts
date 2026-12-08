@@ -28,9 +28,27 @@ import {
   gateNotifications,
   isSensitiveThread,
   redactSensitiveThread,
+  SensitiveThreadMemory,
   sensitiveAllowed,
   sensitiveWithheld,
 } from './sensitive-gate.ts';
+
+/** One memory of sensitive thread ids per AulaContext, so every session that
+ *  shares a login also shares what it has learned about which threads are
+ *  sensitive. */
+const sensitiveMemories = new WeakMap<object, SensitiveThreadMemory>();
+function sensitiveMemoryFor(context: object): SensitiveThreadMemory {
+  let memory = sensitiveMemories.get(context);
+  if (!memory) {
+    memory = new SensitiveThreadMemory();
+    sensitiveMemories.set(context, memory);
+  }
+  return memory;
+}
+
+/** How many thread-list pages (20 each) get_thread / get_attachment search for
+ *  a thread's row before trusting the thread payload alone. */
+const SENSITIVE_LOOKUP_PAGES = 3;
 
 const ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -470,6 +488,35 @@ const WEB_URL_NOTE =
   'browser with a logged-in Aula session, not in the Aula app.';
 
 export function registerTools(server: McpServer, context: AulaContext): void {
+  const sensitive = sensitiveMemoryFor(context);
+
+  /**
+   * Before a tool releases a thread's content: withhold it when the thread is
+   * known sensitive. When its list row has never been inspected, look it up in
+   * the newest pages first, so a flag Aula only sets on the row still counts.
+   */
+  async function withholdIfSensitive(
+    threadId: number,
+  ): Promise<ReturnType<typeof jsonContent> | undefined> {
+    if (sensitiveAllowed()) return undefined;
+    if (!sensitive.has(threadId) && !sensitive.wasListed(threadId)) {
+      const client = await context.getClient();
+      try {
+        for (let page = 0; page < SENSITIVE_LOOKUP_PAGES; page++) {
+          const { threads, hasMorePages } = await client.getThreadsPage({ page });
+          for (const t of threads) {
+            sensitive.markListed(t.id);
+            if (isSensitiveThread(t)) sensitive.remember(t.id);
+          }
+          if (sensitive.wasListed(threadId) || !hasMorePages) break;
+        }
+      } catch {
+        // The lookup is an extra guard. If the list call fails, the caller
+        // still checks the thread payload's flag and Aula's step-up refusal.
+      }
+    }
+    return sensitive.has(threadId) ? jsonContent({ threadId, ...sensitiveWithheld() }) : undefined;
+  }
   // --- aula.discover -------------------------------------------------------
 
   server.registerTool(
@@ -968,7 +1015,9 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       // primed or Aula's `*ForActiveProfile` endpoints 403.
       await context.getGuardianUserId();
       const notifications = await client.getNotifications();
-      return jsonContent(sensitiveAllowed() ? notifications : gateNotifications(notifications));
+      return jsonContent(
+        sensitiveAllowed() ? notifications : gateNotifications(notifications, sensitive),
+      );
     },
   );
 
@@ -1185,19 +1234,27 @@ export function registerTools(server: McpServer, context: AulaContext): void {
         ...redactSensitiveThread(thread as unknown as Record<string, unknown>),
         latest: sensitiveWithheld(),
       });
+      // A row is treated as sensitive when its own flag says so or when an
+      // earlier call (thread payload, step-up refusal, notification) saw it.
+      const isSensitive = (t: (typeof page.threads)[number]) => {
+        sensitive.markListed(t.id);
+        if (isSensitiveThread(t)) sensitive.remember(t.id);
+        return sensitive.has(t.id);
+      };
       const listed = allowSensitive
         ? page.threads
-        : page.threads.map((t) => (isSensitiveThread(t) ? withhold(t) : t));
+        : page.threads.map((t) => (isSensitive(t) ? withhold(t) : t));
       const includeContent = args.includeContent ?? 'unread';
       if (includeContent === 'none') return jsonContent({ ...page, threads: listed });
       const threads = await mapLimit(page.threads, 5, async (thread) => {
-        if (!allowSensitive && isSensitiveThread(thread)) return withhold(thread);
+        if (!allowSensitive && isSensitive(thread)) return withhold(thread);
         // Read threads are skipped by default: each fetch is one more Aula
         // request, and the agent usually only summarises what's new.
         if (includeContent === 'unread' && thread.read) return thread;
         try {
           const result = await client.getMessagesForThread(thread.id);
           // The list row may lack the flag while the thread payload has it.
+          if (result.sensitive) sensitive.remember(thread.id);
           if (!allowSensitive && result.sensitive) return withhold(thread);
           const newest = newestMessage(result.messages);
           return {
@@ -1210,6 +1267,7 @@ export function registerTools(server: McpServer, context: AulaContext): void {
           const failure = describeReadFailure(err);
           // Aula only answers step_up_required for sensitive threads, so with
           // the gate on that row is withheld like any other sensitive one.
+          if (failure.error === 'step_up_required') sensitive.remember(thread.id);
           if (!allowSensitive && failure.error === 'step_up_required') return withhold(thread);
           // Thread metadata (subject, sender, unread) is kept; only the body is
           // withheld. `sensitive` lets the client render a clear row for it.
@@ -1429,18 +1487,21 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       // skipping discover), no priming has happened. getGuardianUserId
       // memoises after the first call, so this is a no-op once primed.
       await context.getGuardianUserId();
-      const allowSensitive = sensitiveAllowed();
+      const withheld = await withholdIfSensitive(args.threadId);
+      if (withheld) return withheld;
       try {
         const result = await client.getMessagesForThread(args.threadId, {
           ...(args.page !== undefined ? { page: args.page } : {}),
         });
-        if (!allowSensitive && result.sensitive) {
+        if (result.sensitive) sensitive.remember(args.threadId);
+        if (!sensitiveAllowed() && result.sensitive) {
           return jsonContent({ threadId: args.threadId, ...sensitiveWithheld() });
         }
         return jsonContent(result);
       } catch (e) {
         const failure = describeReadFailure(e);
-        if (!allowSensitive && failure.error === 'step_up_required') {
+        if (failure.error === 'step_up_required') sensitive.remember(args.threadId);
+        if (!sensitiveAllowed() && failure.error === 'step_up_required') {
           return jsonContent({ threadId: args.threadId, ...sensitiveWithheld() });
         }
         return jsonContent({ threadId: args.threadId, ...failure });
@@ -1481,7 +1542,20 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       await context.getGuardianUserId();
       // Re-fetch the thread to get a fresh URL; presigned URLs age out
       // within ~1h and we never want to download against a cached one.
-      const thread = await client.getMessagesForThread(args.threadId);
+      const withheld = await withholdIfSensitive(args.threadId);
+      if (withheld) return withheld;
+      let thread: Awaited<ReturnType<typeof client.getMessagesForThread>>;
+      try {
+        thread = await client.getMessagesForThread(args.threadId);
+      } catch (e) {
+        const failure = describeReadFailure(e);
+        if (failure.error === 'step_up_required') sensitive.remember(args.threadId);
+        if (!sensitiveAllowed() && failure.error === 'step_up_required') {
+          return jsonContent({ threadId: args.threadId, ...sensitiveWithheld() });
+        }
+        return jsonContent({ threadId: args.threadId, ...failure });
+      }
+      if (thread.sensitive) sensitive.remember(args.threadId);
       if (!sensitiveAllowed() && thread.sensitive) {
         return jsonContent({ threadId: args.threadId, ...sensitiveWithheld() });
       }

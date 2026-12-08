@@ -45,6 +45,8 @@ Aula lader personalet markere en tråd som følsom (helbred, private forhold og 
 - `aula.messages.get_thread` og `aula.messages.get_attachment` svarer `{ readable: false, error: "sensitive_withheld" }`.
 - `aula.notifications.list` fjerner titel og tekst fra notifikationer om følsomme beskeder.
 
+En tråd regnes som følsom, hvis Aula markerer den på trådlisten, i selve tråden, eller hvis Aula kræver ekstra MitID for at åbne den. Serveren husker de tråde, den har set markeret, så alle værktøjerne bruger den samme viden.
+
 Agenten bliver bedt om at fortælle dig, at der ligger en følsom besked, og at du skal læse den i Aula. Sætter du `AULA_MCP_SENSITIVE=1`, vises de i fuld længde, og `sensitiveEnabled` i manifestet bliver `true`. `aula.raw_request` (`AULA_MCP_RAW=1`) går uden om filteret, så endnu en grund til ikke at slå den til til daglig.
 
 ## Skrive-værktøjer
