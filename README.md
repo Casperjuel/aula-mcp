@@ -66,6 +66,7 @@ Den fulde liste over værktøjer står i [docs/tools.md](./docs/tools.md).
 Det her handler om dine børns data. Derfor er der nogle principper, projektet ikke rokker ved:
 
 - **Den ser aldrig mere, end du selv kan se i Aula.** Den logger ind som dig, med dit MitID, og bruger kun dine egne rettigheder. Brug den kun til din egen konto.
+- **Beskeder markeret som følsomme bliver i Aula.** Aula lader personalet markere en besked som følsom, fx om helbred eller private forhold, og de handler tit også om andre familiers børn. Som standard får AI'en kun at vide, at der ligger en følsom besked, aldrig hvad den handler om. Du læser den selv i Aula. Vil du alligevel have dem med, skal du selv slå det til med `AULA_MCP_SENSITIVE=1`.
 - **Den kan kun læse som standard.** Skrive-værktøjer (svar på beskeder, komme/gå, sygemelding) er slået fra, indtil du selv slår dem til med `AULA_MCP_WRITE=1`. Et svar vises altid som udkast først.
 - **Den kører på din egen infrastruktur.** Der er ingen central server, ingen telemetri, og ingen andre ser dine data. Login-tokens ligger krypteret hos dig.
 - **Den AI, du kobler på, ser det, den læser.** Bruger du en cloud-AI (Claude, ChatGPT), sendes svarene dertil. Vil du have alt lokalt, så brug en lokal model. Se [Lokalt eller i skyen](#lokalt-eller-i-skyen).

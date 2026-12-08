@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { TokenStoreError } from '@aula-mcp/aula-auth';
 import { AulaApiError, AulaStepUpRequiredError, htmlToText } from '@aula-mcp/aula-client';
 import {
@@ -11,6 +11,11 @@ import {
   slimPostAttachment,
   validateSetTemplateArgs,
 } from './tools.ts';
+
+// Tests toggle AULA_MCP_SENSITIVE; never let a failed assertion leak it into the next test.
+afterEach(() => {
+  delete process.env.AULA_MCP_SENSITIVE;
+});
 
 describe('validateSetTemplateArgs', () => {
   test('picked_up_by needs pickedUpBy', () => {
@@ -263,15 +268,16 @@ describe('aula.messages.list_threads content', () => {
   }>;
 
   function run(
-    getMessages: (id: number) => Promise<{ messages: unknown[] }>,
+    getMessages: (id: number) => Promise<{ messages: unknown[]; sensitive?: boolean }>,
+    threads: Array<Record<string, unknown>> = [
+      { id: 1, read: false },
+      { id: 2, read: true },
+    ],
   ): (a: { includeContent?: 'unread' | 'all' | 'none' }) => Promise<Record<string, unknown>> {
     const client = {
       async getThreadsPage() {
         return {
-          threads: [
-            { id: 1, read: false },
-            { id: 2, read: true },
-          ],
+          threads,
           page: 0,
           hasMorePages: false,
         };
@@ -304,6 +310,7 @@ describe('aula.messages.list_threads content', () => {
   }
 
   test('adds the newest message to each thread and marks unreadable ones', async () => {
+    process.env.AULA_MCP_SENSITIVE = '1';
     const list = run(async (id) => {
       if (id === 2) throw new AulaStepUpRequiredError('step up');
       return {
@@ -327,6 +334,87 @@ describe('aula.messages.list_threads content', () => {
       retryable: true,
     });
     expect(String(out.threads[1]?.latest.action)).toContain('aula login');
+    delete process.env.AULA_MCP_SENSITIVE;
+  });
+
+  describe('sensitive threads', () => {
+    const sensitiveRow = {
+      id: 3,
+      read: false,
+      sensitive: true,
+      subject: 'Bekymring om trivsel',
+      lastMessage: { sendDateTime: '2026-12-01T08:00:00', sender: { fullName: 'Lærer' } },
+      latestMessage: { id: 'm.1', sendDateTime: '2026-12-01T08:00:00' },
+      regardingChildren: [{ displayName: 'Barn' }],
+      webUrl: 'https://www.aula.dk/portal/#/beskeder/3',
+    };
+
+    test('withheld by default: no subject, sender, participants or content', async () => {
+      delete process.env.AULA_MCP_SENSITIVE;
+      const fetched: number[] = [];
+      const list = run(
+        async (id) => {
+          fetched.push(id);
+          return { messages: [{ text: { plain: 'hemmeligt' }, sendDateTime: '2026-12-01' }] };
+        },
+        [{ id: 1, read: false }, sensitiveRow],
+      );
+      const out = (await list({ includeContent: 'all' })) as {
+        threads: Array<Record<string, unknown>>;
+      };
+      expect(fetched).toEqual([1]);
+      const row = out.threads[1] ?? {};
+      expect(row).toMatchObject({ id: 3, sensitive: true, withheld: true, read: false });
+      expect(row.latest).toMatchObject({ readable: false, error: 'sensitive_withheld' });
+      const text = JSON.stringify(row);
+      for (const leak of ['Bekymring', 'Lærer', 'Barn', 'hemmeligt']) {
+        expect(text).not.toContain(leak);
+      }
+    });
+
+    test("withheld with includeContent: 'none' too", async () => {
+      delete process.env.AULA_MCP_SENSITIVE;
+      const list = run(async () => ({ messages: [] }), [sensitiveRow]);
+      const out = (await list({ includeContent: 'none' })) as {
+        threads: Array<Record<string, unknown>>;
+      };
+      expect(JSON.stringify(out.threads)).not.toContain('Bekymring');
+      expect(out.threads[0]).toMatchObject({ id: 3, withheld: true });
+    });
+
+    test('withheld when only the thread payload carries the flag', async () => {
+      delete process.env.AULA_MCP_SENSITIVE;
+      const list = run(
+        async () => ({ sensitive: true, messages: [{ text: { plain: 'hemmeligt' } }] }),
+        [{ id: 4, read: false, subject: 'Skjult emne' }],
+      );
+      const out = (await list({})) as { threads: Array<Record<string, unknown>> };
+      expect(JSON.stringify(out.threads)).not.toContain('hemmeligt');
+      expect(JSON.stringify(out.threads)).not.toContain('Skjult emne');
+      expect(out.threads[0]).toMatchObject({ id: 4, withheld: true });
+    });
+
+    test('a step-up refusal is withheld like any sensitive thread', async () => {
+      delete process.env.AULA_MCP_SENSITIVE;
+      const list = run(async () => {
+        throw new AulaStepUpRequiredError('step up');
+      }, [{ id: 5, read: false, subject: 'Skjult emne' }]);
+      const out = (await list({})) as { threads: Array<Record<string, unknown>> };
+      expect(out.threads[0]?.latest).toMatchObject({ error: 'sensitive_withheld' });
+      expect(JSON.stringify(out.threads)).not.toContain('Skjult emne');
+    });
+
+    test('AULA_MCP_SENSITIVE=1 shows them in full', async () => {
+      process.env.AULA_MCP_SENSITIVE = '1';
+      const list = run(
+        async () => ({ sensitive: true, messages: [{ text: { plain: 'hemmeligt' } }] }),
+        [sensitiveRow],
+      );
+      const out = (await list({})) as { threads: Array<Record<string, unknown>> };
+      expect(out.threads[0]?.subject).toBe('Bekymring om trivsel');
+      expect(out.threads[0]?.latest).toMatchObject({ readable: true, text: 'hemmeligt' });
+      delete process.env.AULA_MCP_SENSITIVE;
+    });
   });
 
   test('by default only unread threads are fetched', async () => {
@@ -620,5 +708,205 @@ describe('slimPostAttachment', () => {
     expect(out.kind).toBe('unknown');
     expect(out.fields).toEqual(['id', 'somethingNew']);
     expect(JSON.stringify(out)).not.toContain('secret');
+  });
+});
+
+describe('sensitive gate on get_thread, get_attachment and notifications', () => {
+  type Handler = (a: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
+
+  function tools(
+    client: Record<string, unknown>,
+    rows: Array<Record<string, unknown>> = [{ id: 3 }],
+  ): (name: string) => Handler {
+    const withList = {
+      async getThreadsPage() {
+        return { threads: rows, page: 0, hasMorePages: false };
+      },
+      ...client,
+    };
+    const handlers = new Map<string, Handler>();
+    const server = {
+      registerTool(name: string, _c: unknown, fn: Handler) {
+        handlers.set(name, fn);
+      },
+    };
+    const context = {
+      async getClient() {
+        return withList;
+      },
+      async getGuardianUserId() {
+        return '5000';
+      },
+    };
+    // biome-ignore lint/suspicious/noExplicitAny: structural stubs for McpServer/AulaContext
+    registerTools(server as any, context as any);
+    return (name) => {
+      const h = handlers.get(name);
+      if (!h) throw new Error(`${name} was not registered`);
+      return h;
+    };
+  }
+
+  async function call(h: Handler, args: Record<string, unknown>): Promise<unknown> {
+    return JSON.parse((await h(args)).content[0]?.text ?? 'null');
+  }
+
+  const sensitiveThread = {
+    subject: 'Bekymring om trivsel',
+    sensitive: true,
+    messages: [
+      {
+        text: { plain: 'hemmeligt' },
+        attachments: [{ file: { name: 'notat.pdf', url: 'https://example.invalid/x' } }],
+      },
+    ],
+  };
+
+  test('get_thread withholds a sensitive thread by default', async () => {
+    delete process.env.AULA_MCP_SENSITIVE;
+    const get = tools({ getMessagesForThread: async () => sensitiveThread })(
+      'aula.messages.get_thread',
+    );
+    const out = await call(get, { threadId: 3 });
+    expect(out).toMatchObject({ threadId: 3, readable: false, error: 'sensitive_withheld' });
+    expect(JSON.stringify(out)).not.toContain('hemmeligt');
+    expect(JSON.stringify(out)).not.toContain('Bekymring');
+  });
+
+  test('get_thread maps a step-up refusal to sensitive_withheld by default', async () => {
+    delete process.env.AULA_MCP_SENSITIVE;
+    const get = tools({
+      getMessagesForThread: async () => {
+        throw new AulaStepUpRequiredError('step up');
+      },
+    })('aula.messages.get_thread');
+    expect(await call(get, { threadId: 3 })).toMatchObject({ error: 'sensitive_withheld' });
+  });
+
+  test('get_thread returns it in full with AULA_MCP_SENSITIVE=1', async () => {
+    process.env.AULA_MCP_SENSITIVE = '1';
+    const get = tools({ getMessagesForThread: async () => sensitiveThread })(
+      'aula.messages.get_thread',
+    );
+    expect(await call(get, { threadId: 3 })).toMatchObject({ subject: 'Bekymring om trivsel' });
+    delete process.env.AULA_MCP_SENSITIVE;
+  });
+
+  test('get_attachment refuses a sensitive thread by default without downloading', async () => {
+    delete process.env.AULA_MCP_SENSITIVE;
+    const get = tools({ getMessagesForThread: async () => sensitiveThread })(
+      'aula.messages.get_attachment',
+    );
+    const out = await call(get, { threadId: 3, attachmentIndex: 0 });
+    expect(out).toMatchObject({ error: 'sensitive_withheld' });
+    expect(JSON.stringify(out)).not.toContain('notat.pdf');
+  });
+
+  test('notifications about sensitive messages lose their title and text', async () => {
+    delete process.env.AULA_MCP_SENSITIVE;
+    const list = tools({
+      getNotifications: async () => [
+        {
+          notificationId: 'a',
+          notificationEventType: 'NewSensitiveMessagePrivateInbox',
+          notificationArea: 'Messages',
+          threadId: 3,
+          title: 'Bekymring om trivsel',
+          messageText: 'hemmeligt',
+        },
+        { notificationId: 'b', notificationEventType: 'PostSharedWithMe', postTitle: 'Juletræ' },
+      ],
+    })('aula.notifications.list');
+    const out = (await call(list, {})) as Array<Record<string, unknown>>;
+    expect(out[0]).toMatchObject({ notificationId: 'a', threadId: 3, withheld: true });
+    expect(JSON.stringify(out[0])).not.toContain('hemmeligt');
+    expect(JSON.stringify(out[0])).not.toContain('Bekymring');
+    expect(out[1]?.postTitle).toBe('Juletræ');
+  });
+
+  const plainThread = {
+    subject: 'Bekymring om trivsel',
+    messages: [
+      {
+        text: { plain: 'hemmeligt' },
+        attachments: [{ file: { name: 'notat.pdf', url: 'https://example.invalid/x' } }],
+      },
+    ],
+  };
+
+  test('get_thread honours a flag that only the list row carries', async () => {
+    const get = tools({ getMessagesForThread: async () => plainThread }, [
+      { id: 3, sensitive: true },
+    ])('aula.messages.get_thread');
+    const out = await call(get, { threadId: 3 });
+    expect(out).toMatchObject({ error: 'sensitive_withheld' });
+    expect(JSON.stringify(out)).not.toContain('hemmeligt');
+  });
+
+  test('get_attachment honours a flag that only the list row carries', async () => {
+    const get = tools({ getMessagesForThread: async () => plainThread }, [
+      { id: 3, sensitive: true },
+    ])('aula.messages.get_attachment');
+    const out = await call(get, { threadId: 3, attachmentIndex: 0 });
+    expect(out).toMatchObject({ error: 'sensitive_withheld' });
+  });
+
+  test('get_attachment maps a step-up refusal to sensitive_withheld', async () => {
+    const get = tools({
+      getMessagesForThread: async () => {
+        throw new AulaStepUpRequiredError('step up');
+      },
+    })('aula.messages.get_attachment');
+    expect(await call(get, { threadId: 3, attachmentIndex: 0 })).toMatchObject({
+      readable: false,
+      error: 'sensitive_withheld',
+    });
+  });
+
+  test('list_threads remembers a thread get_thread found sensitive', async () => {
+    const tool = tools({ getMessagesForThread: async () => sensitiveThread }, [
+      { id: 3, read: true, subject: 'Bekymring om trivsel' },
+    ]);
+    await call(tool('aula.messages.get_thread'), { threadId: 3 });
+    for (const includeContent of ['none', 'unread'] as const) {
+      const out = await call(tool('aula.messages.list_threads'), { includeContent });
+      expect(JSON.stringify(out)).not.toContain('Bekymring');
+    }
+  });
+
+  test('notifications: explicit flag, known thread, deep nesting and a bare object', async () => {
+    const tool = tools({
+      getMessagesForThread: async () => sensitiveThread,
+      getNotifications: async () => ({
+        data: {
+          items: [
+            {
+              notificationEventType: 'NewMessagePrivateInbox',
+              sensitive: true,
+              title: 'A-hemmelig',
+            },
+            {
+              notificationEventType: 'NewMessagePrivateInbox',
+              threadId: 3,
+              messageText: 'B-hemmelig',
+            },
+            { notificationEventType: 'NewMessagePrivateInbox', threadId: 9, messageText: 'synlig' },
+          ],
+        },
+      }),
+    });
+    await call(tool('aula.messages.get_thread'), { threadId: 3 });
+    const text = JSON.stringify(await call(tool('aula.notifications.list'), {}));
+    expect(text).not.toContain('A-hemmelig');
+    expect(text).not.toContain('B-hemmelig');
+    expect(text).toContain('synlig');
+
+    const bare = tools({
+      getNotifications: async () => ({
+        notificationEventType: 'NewSensitiveMessagePrivateInbox',
+        title: 'C-hemmelig',
+      }),
+    })('aula.notifications.list');
+    expect(JSON.stringify(await call(bare, {}))).not.toContain('C-hemmelig');
   });
 });
