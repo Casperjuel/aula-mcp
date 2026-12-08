@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { TokenStoreError } from '@aula-mcp/aula-auth';
 import { AulaApiError, AulaStepUpRequiredError, htmlToText } from '@aula-mcp/aula-client';
 import {
@@ -11,6 +11,11 @@ import {
   slimPostAttachment,
   validateSetTemplateArgs,
 } from './tools.ts';
+
+// Tests toggle AULA_MCP_SENSITIVE; never let a failed assertion leak it into the next test.
+afterEach(() => {
+  delete process.env.AULA_MCP_SENSITIVE;
+});
 
 describe('validateSetTemplateArgs', () => {
   test('picked_up_by needs pickedUpBy', () => {
