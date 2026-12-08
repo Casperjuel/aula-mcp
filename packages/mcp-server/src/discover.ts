@@ -63,6 +63,9 @@ export interface DiscoverManifest {
   /** True when AULA_MCP_WRITE=1 — write tools (aula.presence.set_template) are
    *  registered. Off by default; the server is read-only unless opted in. */
   writeEnabled: boolean;
+  /** True when AULA_MCP_SENSITIVE=1 — threads Aula marks sensitive are shown in
+   *  full. Off by default: they are listed as withheld, without content. */
+  sensitiveEnabled: boolean;
   /** Inline hints repeating server `instructions` so the agent has the
    *  workflow next to the data it just read. Cheaper to ground on this
    *  than to re-fetch context — keep tight. */
@@ -160,6 +163,7 @@ export async function buildDiscoverManifest(context: AulaContext): Promise<Disco
     detectedWidgets,
     rawRequestEnabled: process.env.AULA_MCP_RAW === '1',
     writeEnabled,
+    sensitiveEnabled: process.env.AULA_MCP_SENSITIVE === '1',
     usage: {
       cache:
         'Reuse this manifest for the rest of the session. Do not call aula.discover again unless a tool reports unknown children/widgets.',
@@ -182,6 +186,10 @@ export async function buildDiscoverManifest(context: AulaContext): Promise<Disco
  * Build the capabilities block, prefixing the per-school detected providers
  * to each tool list so the agent picks the actually-configured one first.
  */
+const SENSITIVE_NOTE =
+  'Threads Aula marks sensitive are withheld unless the server runs with ' +
+  'AULA_MCP_SENSITIVE=1; tell the user to read those in Aula.';
+
 function buildCapabilities(
   detectedWidgets: string[],
   writeEnabled: boolean,
@@ -254,9 +262,8 @@ function buildCapabilities(
     },
     messages: {
       summary: writeEnabled
-        ? 'Aula messaging threads, marking a thread read, and replying. Sensitive ' +
-          'threads require MitID step-up.'
-        : 'Aula messaging threads. Sensitive threads require MitID step-up.',
+        ? 'Aula messaging threads, marking a thread read, and replying. ' + SENSITIVE_NOTE
+        : 'Aula messaging threads. ' + SENSITIVE_NOTE,
       tools: writeEnabled
         ? [
             'aula.messages.list_threads',

@@ -465,6 +465,9 @@ export interface MessageThread {
    *  need to detect "is there a new message in this thread" without
    *  fetching the full thread content via `messaging.getMessagesForThread`. */
   latestMessage?: { id?: string; sendDateTime?: string };
+  /** Aula's "Følsom" flag. Set by staff for threads with health information,
+   *  private circumstances and the like. */
+  sensitive?: boolean;
 }
 
 export interface ThreadsData {
@@ -520,6 +523,8 @@ export interface ThreadMessage {
 export interface ThreadMessagesData {
   messages: ThreadMessage[];
   subject?: string;
+  /** Same "Følsom" flag as on MessageThread. */
+  sensitive?: boolean;
 }
 
 // --------------------------------------------------------------------------

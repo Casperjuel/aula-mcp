@@ -11,12 +11,14 @@ if [ -f "$OPTIONS_FILE" ]; then
   AULA_MCP_TOKEN="$(jq -r '.mcp_token // empty' "$OPTIONS_FILE")"
   LOG="$(jq -r '.log // false' "$OPTIONS_FILE")"
   ALLOW_REMOTE="$(jq -r '.allow_remote // true' "$OPTIONS_FILE")"
+  INCLUDE_SENSITIVE="$(jq -r '.include_sensitive // false' "$OPTIONS_FILE")"
 else
   # Running outside Supervisor (e.g. local docker test). Fall back to env.
   AULA_MCP_KEY="${AULA_MCP_KEY:-}"
   AULA_MCP_TOKEN="${AULA_MCP_TOKEN:-}"
   LOG="${LOG:-false}"
   ALLOW_REMOTE="${ALLOW_REMOTE:-true}"
+  INCLUDE_SENSITIVE="${INCLUDE_SENSITIVE:-false}"
 fi
 
 # `/config/aula-mcp/` is mapped from Supervisor's /config volume. The user
@@ -45,6 +47,11 @@ export AULA_MCP_INGRESS_PORT=8099
 # add-on containers on the hassio network could hit :8099 directly — skipping
 # HA's own login — and log the add-on out or read the stored MitID username.
 export AULA_MCP_INGRESS_ALLOW_IPS="172.30.32.2"
+
+# Messages Aula marks sensitive are withheld from the AI unless opted in.
+if [ "$INCLUDE_SENSITIVE" = "true" ]; then
+  export AULA_MCP_SENSITIVE=1
+fi
 
 if [ "$LOG" = "true" ]; then
   export AULA_MCP_LOG=1

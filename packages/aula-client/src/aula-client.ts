@@ -316,7 +316,7 @@ export class AulaClient {
   async getMessagesForThread(
     threadId: number,
     opts: { page?: number } = {},
-  ): Promise<{ subject?: string; messages: ThreadMessage[] }> {
+  ): Promise<{ subject?: string; messages: ThreadMessage[]; sensitive?: boolean }> {
     // Probe-aware version: every OTHER method routes through
     // getJsonRaw / postJson, which call ensureApiVersion() implicitly
     // and end up on the current working version. This
@@ -362,6 +362,7 @@ export class AulaClient {
     return {
       ...(data.subject ? { subject: data.subject } : {}),
       messages: data.messages ?? [],
+      ...(data.sensitive === true ? { sensitive: true } : {}),
     };
   }
 

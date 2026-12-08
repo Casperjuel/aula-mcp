@@ -59,6 +59,7 @@ In the add-on's Configuration tab:
 | `aula_mcp_key` | `""` | Encryption key for the token store. Leave empty unless you set one when exporting tokens. |
 | `mcp_token` | `""` | **Recommended.** A long random password for port 7878. When set, add `?token=<value>` to the URL in HA's MCP integration. Empty = anyone on your network can read your children's Aula data. |
 | `log` | `false` | Verbose logs (auth flow, HTTP calls). Useful when something's stuck. |
+| `include_sensitive` | `false` | Messages Aula marks as sensitive ("Følsom") are withheld from the AI by default: it is told a sensitive message exists, never its subject or content. Turn on only if you accept that content reaching your conversation agent. |
 | `allow_remote` | `true` | Bind to `0.0.0.0` so HA + other LAN devices can reach the server. Disable only if you front the addon with Ingress / reverse proxy. |
 
 Start the add-on. Check the log — should see `aula-mcp listening on http://0.0.0.0:7878/mcp`.
