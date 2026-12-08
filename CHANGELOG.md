@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/Casperjuel/aula-mcp/compare/v1.8.1...v1.9.0) (2026-12-08)
+
+
+### Features
+
+* **mcp-server:** withhold sensitive Aula messages by default ([#186](https://github.com/Casperjuel/aula-mcp/issues/186)) ([cd7f3da](https://github.com/Casperjuel/aula-mcp/commit/cd7f3da6625a135b44aaf8232d47d9a633d5f0f4))
+
 ## [1.8.1](https://github.com/Casperjuel/aula-mcp/compare/v1.8.0...v1.8.1) (2026-12-07)
 
 
