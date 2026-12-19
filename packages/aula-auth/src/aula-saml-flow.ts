@@ -259,10 +259,7 @@ export function extractBrokerParams(urlOrForm: string, html?: string): BrokerSes
  * params nor a form and gives up. Follow to the final 200, then classify.
  */
 export type BrokerLanding =
-  | 'post-broker-login'
-  | 'saml-form'
-  | 'private-organisation-refused'
-  | 'unknown';
+  'post-broker-login' | 'saml-form' | 'private-organisation-refused' | 'unknown';
 
 export function classifyBrokerLanding(url: string, html: string): BrokerLanding {
   if (extractHiddenInputs(html).SAMLResponse) return 'saml-form';
