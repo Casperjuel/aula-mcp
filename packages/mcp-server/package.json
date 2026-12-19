@@ -18,7 +18,7 @@
     "@aula-mcp/aula-auth": "workspace:*",
     "@aula-mcp/aula-client": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "hono": "^4.13.23",
+    "hono": "^5.0.3",
     "pdf-parse": "^2.4.5",
     "qrcode": "^1.5.4",
     "zod": "^4.6.7"
