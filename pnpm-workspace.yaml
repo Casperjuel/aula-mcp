@@ -25,3 +25,7 @@ overrides:
   # newest 7.x (still inside cheerio's range): 7.29.0 cleared the first batch,
   # then ten more advisories landed against < 7.29.1, and eight against < 7.30.1.
   undici: ^7.30.1
+  # cheerio-select/css-select (via cheerio) still ask for css-what ^6.1.0, but
+  # the parser/stringifier fixes only exist in 8.1.0. 8.x is ESM-only, which is
+  # fine here: we load cheerio's ESM build. Drop once cheerio moves off 6.x.
+  css-what: ^8.1.0
