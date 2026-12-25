@@ -8,6 +8,7 @@
 import type { Logger } from '@aula-mcp/aula-auth';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { AulaContext } from './aula-context.ts';
+import { PICK_ONE_RULE } from './discover.ts';
 import { registerTools } from './tools.ts';
 import { VERSION } from './version.ts';
 
@@ -17,16 +18,16 @@ const INSTRUCTIONS = [
   'Workflow:',
   '1. Call `aula.discover` ONCE per session and reuse the manifest. It returns',
   '   children (with names + ids), institutions, the current API version, and',
-  "   `detectedWidgets` — the widget IDs this user's schools actually have.",
+  '   `detectedWidgets` — the widgets the schools have put on their Aula page.',
   '2. Resolve any kid names mentioned in the user prompt against',
   '   `manifest.children[].name` (case-insensitive, partial — e.g. `luk`',
   "   matches `Lukas`). Use the matching child's `id` for `childIds` and for",
   '   `aula.calendar.events` `profileIds`. Only use `userId` when a tool schema',
   '   explicitly asks for a user/profile user ID.',
-  '3. Pick ONE subordinate tool, not many. `manifest.capabilities[area].tools[0]`',
-  '   is the right one for this user — only fall back to alternatives if the',
-  "   first errors. Never call ugeplan tools whose widget id isn't in",
-  '   `detectedWidgets`.',
+  '3. Pick ONE subordinate tool at a time, not many.',
+  `   ${PICK_ONE_RULE}`,
+  '   `detectedWidgets` shows what the school has put on its Aula page, not what',
+  '   a provider can deliver; it is read on every `aula.discover` call.',
   "4. Default time windows: when the user says 'denne uge' / 'this week' use",
   "   `range: 'this_week'`; 'næste uge' → 'next_week'; 'i dag' → 'today'.",
   "   All times are Europe/Copenhagen — don't shift them.",
