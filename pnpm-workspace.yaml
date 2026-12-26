@@ -29,3 +29,9 @@ overrides:
   # the parser/stringifier fixes only exist in 8.1.0. 8.x is ESM-only, which is
   # fine here: we load cheerio's ESM build. Drop once cheerio moves off 6.x.
   css-what: ^8.1.0
+  # cheerio 1.2.0 asks for parse5 ^7, but the surrogate-pairing DoS fix
+  # (GHSA-wp8c-jm64-5g84) only exists in 8.1.1. parse5 8 is a drop-in for
+  # cheerio's use of it. Its domutils 3.x is also flagged, with no 3.x fix:
+  # domutils 4 breaks css-select 5, so that waits on a cheerio release
+  # (cheeriojs/cheerio#5852). Drop this once cheerio moves to parse5 8.
+  parse5: ^8.1.1

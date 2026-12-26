@@ -27,10 +27,10 @@
     "format": "biome format --write ."
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "@types/bun": "^1.4.5",
+    "@biomejs/biome": "^2.6.12",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
-    "bun-types": "^1.4.5",
+    "bun-types": "^1.5.0",
     "typescript": "^7.1.2"
   }
 }
