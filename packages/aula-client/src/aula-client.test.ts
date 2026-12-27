@@ -120,13 +120,33 @@ describe('AulaClient API method wrappers', () => {
     const http = new FakeHttp();
     http.enqueue(
       { status: 200, body: envelope([]) }, // probe
+      { status: 200, body: envelope({}) }, // profile-context bootstrap
       { status: 200, body: envelope([{ status: 1 }]) }, // actual call
     );
     const c = makeClient(http);
     await c.getDailyOverview([10, 20]);
-    const url = http.requested[1]?.url ?? '';
+    const url = http.requested[2]?.url ?? '';
     expect(url).toContain('childIds%5B%5D=10');
     expect(url).toContain('childIds%5B%5D=20');
+  });
+
+  test('presence GETs bootstrap the profile context first (Aula 403s otherwise)', async () => {
+    const http = new FakeHttp();
+    http.enqueue(
+      { status: 200, body: envelope([]) }, // probe
+      { status: 200, body: envelope({}) }, // profile-context bootstrap
+      { status: 200, body: envelope([]) }, // getDailyOverview
+      { status: 200, body: envelope({}) }, // getPresenceTemplates — no re-bootstrap
+    );
+    const c = makeClient(http);
+    await c.getDailyOverview([10]);
+    await c.getPresenceTemplates({ institutionProfileIds: [10], fromDate: 'a', toDate: 'b' });
+    const methods = http.requested.slice(1).map((r) => new URL(r.url).searchParams.get('method'));
+    expect(methods).toEqual([
+      'profiles.getProfileContext',
+      'presence.getDailyOverview',
+      'presence.getPresenceTemplates',
+    ]);
   });
 
   test('getDailyOverview returns [] when given no ids without hitting the network', async () => {
@@ -299,6 +319,7 @@ describe('AulaClient envelope handling', () => {
     const http = new FakeHttp();
     http.enqueue(
       { status: 200, body: envelope([]) }, // probe v24 ok
+      { status: 200, body: envelope({}) }, // profile-context bootstrap
       { status: 410, body: '' }, // first real call → bumped
       { status: 200, body: envelope([{ status: 1 }]) }, // re-probe v25 ok
       { status: 200, body: envelope([{ status: 1 }]) }, // retried call
@@ -308,7 +329,7 @@ describe('AulaClient envelope handling', () => {
     const out = await c.getDailyOverview([10]);
     expect(out).toEqual([{ status: 1 } as never]);
     expect(c.currentApiVersion).toBe(25);
-    const retried = http.requested[3];
+    const retried = http.requested[4];
     expect(retried?.method).toBe('GET');
     expect(retried?.url).toContain('/api/v25/');
     expect(retried?.url).toContain('childIds%5B%5D=10');
@@ -341,6 +362,7 @@ describe('AulaClient envelope handling', () => {
     const http = new FakeHttp();
     http.enqueue(
       { status: 200, body: envelope([]) }, // probe
+      { status: 200, body: envelope({}) }, // profile-context bootstrap
       { status: 200, body: JSON.stringify({ status: { code: 99, message: 'broke' } }) },
     );
     const c = makeClient(http);
@@ -356,6 +378,7 @@ describe('AulaClient credential leakage', () => {
     const http = new FakeHttp();
     http.enqueue(
       { status: 200, body: envelope([]) }, // probe
+      { status: 200, body: envelope({}) }, // profile-context bootstrap
       { status: 500, body: 'upstream exploded' },
     );
     const c = makeClient(http);
@@ -496,6 +519,7 @@ describe('AulaClient presence templates', () => {
     const http = new FakeHttp();
     http.enqueue(
       { status: 200, body: envelope({ presenceWeekTemplates: [] }) }, // probe
+      { status: 200, body: envelope({}) }, // profile-context bootstrap
       {
         status: 200,
         body: envelope({ presenceWeekTemplates: [{ institutionProfile: { id: 10 } }] }),
@@ -508,7 +532,7 @@ describe('AulaClient presence templates', () => {
       toDate: '2026-05-24',
     });
     expect(data.presenceWeekTemplates?.[0]?.institutionProfile.id).toBe(10);
-    const url = http.requested[1]?.url ?? '';
+    const url = http.requested[2]?.url ?? '';
     expect(url).toContain('method=presence.getPresenceTemplates');
     expect(url).toContain('filterInstitutionProfileIds%5B%5D=10');
     expect(url).toContain('filterInstitutionProfileIds%5B%5D=20');

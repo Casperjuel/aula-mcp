@@ -85,8 +85,9 @@ interface ConsentEntry {
 
 /** GET methods that Aula refuses (HTTP 403) until the profile context is set
  *  — see ensureProfileContext. Measured for messaging.*; posts.* and
- *  notifications.* as reported in upstream #109. */
-const NEEDS_PROFILE_CONTEXT = /^(messaging|posts|notifications)\./;
+ *  notifications.* as reported in upstream #109; presence.* measured for
+ *  getDailyOverview and getPresenceTemplates. */
+const NEEDS_PROFILE_CONTEXT = /^(messaging|posts|notifications|presence)\./;
 
 export class AulaClient {
   readonly http: AulaHttpClient;
