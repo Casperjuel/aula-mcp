@@ -56,7 +56,8 @@ export interface DiscoverManifest {
     seconds_remaining: number;
   };
   capabilities: Record<string, DiscoveredCapability>;
-  /** Widget IDs the schools surfaced in pageConfiguration. Useful when
+  /** Widget IDs the schools have put on their Aula page (pageConfiguration),
+   *  read on every discover call. Not what a provider can deliver. Useful when
    *  diagnosing "the agent can't find my kid's ugeplan". */
   detectedWidgets: string[];
   /** True when AULA_MCP_RAW=1 — the aula.raw_request escape hatch is callable. */
@@ -83,30 +84,38 @@ export interface DiscoverManifest {
 
 /**
  * Aula widget IDs map to which third-party provider serves which capability.
+ * One id can serve several: 0023 is the Min Uddannelse shortcut, and that
+ * provider serves both ugebrev and opgaver.
  * Source: scaarup/aula client.py + the helmstedt API blog posts.
  */
-const WIDGET_PROVIDER_MAP: Readonly<
-  Record<string, { capability: string; provider: string; tool: string }>
-> = Object.freeze({
-  '0001': { capability: 'ugeplan', provider: 'easyiq', tool: 'aula.ugeplan.easyiq' },
-  '0004': { capability: 'ugeplan', provider: 'meebook', tool: 'aula.ugeplan.meebook' },
-  '0029': { capability: 'ugebrev', provider: 'minuddannelse', tool: 'aula.ugebrev.minuddannelse' },
-  '0030': { capability: 'opgaver', provider: 'minuddannelse', tool: 'aula.opgaver.minuddannelse' },
-  '0062': {
-    capability: 'huskelisten',
-    provider: 'systematic',
-    tool: 'aula.huskelisten.systematic',
-  },
-  '0128': {
-    capability: 'ugeplan',
-    provider: 'easyiq_skoleportal',
-    tool: 'aula.ugeplan.easyiq_skoleportal',
-  },
-  '0142': {
-    capability: 'lektier',
-    provider: 'easyiq_lektier',
-    tool: 'aula.lektier.easyiq',
-  },
+type WidgetProvider = { capability: string; provider: string; tool: string };
+const MU_UGEBREV: WidgetProvider = {
+  capability: 'ugebrev',
+  provider: 'minuddannelse',
+  tool: 'aula.ugebrev.minuddannelse',
+};
+const MU_OPGAVER: WidgetProvider = {
+  capability: 'opgaver',
+  provider: 'minuddannelse',
+  tool: 'aula.opgaver.minuddannelse',
+};
+const WIDGET_PROVIDER_MAP: Readonly<Record<string, readonly WidgetProvider[]>> = Object.freeze({
+  '0001': [{ capability: 'ugeplan', provider: 'easyiq', tool: 'aula.ugeplan.easyiq' }],
+  '0004': [{ capability: 'ugeplan', provider: 'meebook', tool: 'aula.ugeplan.meebook' }],
+  '0023': [MU_UGEBREV, MU_OPGAVER],
+  '0029': [MU_UGEBREV],
+  '0030': [MU_OPGAVER],
+  '0062': [
+    { capability: 'huskelisten', provider: 'systematic', tool: 'aula.huskelisten.systematic' },
+  ],
+  '0128': [
+    {
+      capability: 'ugeplan',
+      provider: 'easyiq_skoleportal',
+      tool: 'aula.ugeplan.easyiq_skoleportal',
+    },
+  ],
+  '0142': [{ capability: 'lektier', provider: 'easyiq_lektier', tool: 'aula.lektier.easyiq' }],
 });
 
 export async function buildDiscoverManifest(context: AulaContext): Promise<DiscoverManifest> {
@@ -172,8 +181,7 @@ export async function buildDiscoverManifest(context: AulaContext): Promise<Disco
         'Match kid names from the user prompt against children[].name (case-insensitive, partial). E.g. "luk" matches "Lukas". Use child.id for presence childIds and for aula.calendar.events profileIds. Use child.userId only for tools whose schema explicitly asks for a user/profile user ID.',
       whichSource:
         'Danish users mix these up: "skoleskema", "lektioner", "hvornår har de matematik" → aula.calendar.events (the timetable). "Ugeplan", "ugebrev", "hvad sker der i klassen denne uge" → the teacher-written text in ugeplan/ugebrev. If the wording could mean either (e.g. "ugeskema"), check both.',
-      pickOne:
-        'For ugeplan/ugebrev/opgaver/huskelisten, call only capabilities[area].tools[0] — that is the provider this user actually has. Skip alternates unless the first errors.',
+      pickOne: PICK_ONE_RULE,
       timeWindows:
         'For calendar/ugeplan: "denne uge"→range:"this_week", "næste uge"→"next_week", "i dag"→"today", "i morgen"→"tomorrow". Times are Europe/Copenhagen.',
       language:
@@ -191,37 +199,104 @@ const SENSITIVE_NOTE =
   'Threads Aula marks sensitive are withheld unless the server runs with ' +
   'AULA_MCP_SENSITIVE=1; tell the user to read those in Aula.';
 
+/**
+ * How to work through a capability's tools list and what an empty result
+ * means. Shared by `usage.pickOne` and the server instructions so the two
+ * cannot drift apart.
+ */
+export const PICK_ONE_RULE =
+  'For ugeplan/ugebrev/opgaver/huskelisten/lektier, start with capabilities[area].tools[0] and go down ' +
+  'that same list one tool at a time until every child asked about has content (children can attend ' +
+  'different schools). An error, or an empty result with `warnings`, is a failed lookup, not ' +
+  '"nothing published". From a provider that is not detected it usually just means the school does ' +
+  'not use it, even if Meebook asks for a log-in: go on without reporting it. From a detected ' +
+  'provider, tell the user what failed, relay any log-in instruction, and go on for the children ' +
+  'still missing. For each child still without content after the last tool, say nothing was found ' +
+  "for that child and week and that it may be a holiday or not published yet; don't guess which. " +
+  'If a detected provider failed for that child, or every tool in the list failed, say that the ' +
+  'lookup failed, not that nothing was found.';
+
+/**
+ * Note for a capability whose widget is not on the school's Aula page.
+ * `detectedWidgets` shows what the school has put on that page, not what a
+ * provider can deliver, so the note must not tell the agent to skip a
+ * source the user asked for.
+ */
+function notDetectedNote(widget: string, area: string): string {
+  return (
+    `${widget} is not on the school's Aula page. detectedWidgets shows what the school ` +
+    'has put on that page, not what a provider can deliver: call it when the user asked ' +
+    `for ${area} or it is next in the tools list you are working through, and leave it out otherwise.`
+  );
+}
+
+/** Note when only the Min Uddannelse shortcut (0023) is on the page. */
+function muShortcutNote(area: string): string {
+  return (
+    "The Min Uddannelse shortcut (0023) is on the school's Aula page. That suggests the " +
+    `school uses Min Uddannelse, but not whether it publishes ${area} there.`
+  );
+}
+
 function buildCapabilities(
   detectedWidgets: string[],
   writeEnabled: boolean,
 ): Record<string, DiscoveredCapability> {
   const detectedByCapability = new Map<string, { provider: string; tool: string }[]>();
   for (const id of detectedWidgets) {
-    const entry = WIDGET_PROVIDER_MAP[id];
-    if (!entry) continue;
-    const arr = detectedByCapability.get(entry.capability) ?? [];
-    arr.push({ provider: entry.provider, tool: entry.tool });
-    detectedByCapability.set(entry.capability, arr);
+    for (const entry of WIDGET_PROVIDER_MAP[id] ?? []) {
+      const arr = detectedByCapability.get(entry.capability) ?? [];
+      arr.push({ provider: entry.provider, tool: entry.tool });
+      detectedByCapability.set(entry.capability, arr);
+    }
   }
+  const shown = new Set(detectedWidgets);
 
   const ugeplanDetected = detectedByCapability.get('ugeplan') ?? [];
-  const opgaverDetected = detectedByCapability.get('opgaver') ?? [];
   const ugebrevDetected = detectedByCapability.get('ugebrev') ?? [];
   const huskelistenDetected = detectedByCapability.get('huskelisten') ?? [];
   const lektierDetected = detectedByCapability.get('lektier') ?? [];
 
-  // When detection picked a provider for a third-party capability, expose
-  // ONLY that tool. Listing alternates as fallbacks invites Claude to fan
-  // out and call all three "just to be sure", which is wasteful and noisy
-  // — `pickOne` in usage tells it not to, but a one-element array is more
-  // load-bearing than a hint.
+  // When detection picked an ugeplan provider, list only the detected ones
+  // (plus Min Uddannelse when it is on the page). Listing every alternate
+  // invites Claude to fan out and call all three "just to be sure" — a short
+  // list is more load-bearing than a hint.
   const ugeplanCanonical = [
     'aula.ugeplan.meebook',
     'aula.ugeplan.easyiq',
     'aula.ugeplan.easyiq_skoleportal',
   ];
-  const ugeplanTools =
-    ugeplanDetected.length > 0 ? dedupe(ugeplanDetected.map((d) => d.tool)) : ugeplanCanonical;
+  const ugeplanProviders = dedupe(ugeplanDetected.map((d) => d.tool));
+  const muUgebrev = ugebrevDetected.length > 0;
+  // The lists carry the order so the text can stay short: tools[0] is always
+  // the right first call. The Min Uddannelse ugebrev answers "ugeplan"
+  // questions too; the canonical ugeplan providers are only added when the
+  // page names neither an ugeplan provider nor the ugebrev widget (0029).
+  const ugeplanTools = dedupe([
+    ...ugeplanProviders,
+    ...(muUgebrev ? [MU_UGEBREV.tool] : []),
+    ...(ugeplanProviders.length === 0 && !shown.has('0029') ? ugeplanCanonical : []),
+    ...(ugeplanProviders.length === 0 && !muUgebrev ? [MU_UGEBREV.tool] : []),
+  ]);
+  const ugebrevTools = muUgebrev
+    ? dedupe([MU_UGEBREV.tool, ...ugeplanProviders])
+    : dedupe([...ugeplanProviders, MU_UGEBREV.tool]);
+  const ugeplanSeen = [
+    ...ugeplanDetected.map((d) => d.provider),
+    ...(muUgebrev ? ['minuddannelse (ugebrev)'] : []),
+  ];
+  const ugeplanSummary =
+    ugeplanSeen.length === 0
+      ? "Weekly plans. No provider widget on the school's Aula page — try the list in order."
+      : `Weekly plans. On the school's Aula page: ${ugeplanSeen.join(', ')}.` +
+        (ugeplanProviders.length === 0 && !shown.has('0029')
+          ? ' No ugeplan provider widget; the others follow in the list.'
+          : '');
+  const muNote = (direct: string, area: string): { notes?: string } => {
+    if (shown.has(direct)) return {};
+    if (shown.has('0023')) return { notes: muShortcutNote(area) };
+    return { notes: notDetectedNote(`Min Uddannelse ${area} widget (${direct})`, area) };
+  };
 
   return {
     profiles: {
@@ -309,53 +384,32 @@ function buildCapabilities(
         'the family belongs to, and is the only way club posts appear.',
     },
     ugeplan: {
-      summary:
-        ugeplanDetected.length > 0
-          ? `Weekly plans. Detected provider${ugeplanDetected.length > 1 ? 's' : ''}: ${ugeplanDetected
-              .map((d) => d.provider)
-              .join(', ')}.`
-          : 'Weekly plans. No provider widget detected — try in order and surface the first that returns data.',
+      summary: ugeplanSummary,
       tools: ugeplanTools,
       notes: ugeplanProviderNotes(ugeplanDetected.map((d) => d.provider)),
     },
     opgaver: {
       summary: 'Homework / task list from Min Uddannelse.',
-      tools: ['aula.opgaver.minuddannelse'],
-      ...(opgaverDetected.length === 0
-        ? {
-            notes:
-              'Min Uddannelse opgaver widget (0030) not detected — call may return empty. Skip if user did not specifically ask for opgaver.',
-          }
-        : {}),
+      tools: [MU_OPGAVER.tool],
+      ...muNote('0030', 'opgaver'),
     },
     ugebrev: {
       summary: 'Weekly newsletter from Min Uddannelse.',
-      tools: ['aula.ugebrev.minuddannelse'],
-      ...(ugebrevDetected.length === 0
-        ? {
-            notes:
-              'Min Uddannelse ugebrev widget (0029) not detected — call may return empty. Skip if user did not specifically ask for ugebrev.',
-          }
-        : {}),
+      tools: ugebrevTools,
+      ...muNote('0029', 'ugebrev'),
     },
     huskelisten: {
       summary: 'Homework reminders from Systematic.',
       tools: ['aula.huskelisten.systematic'],
       ...(huskelistenDetected.length === 0
-        ? {
-            notes:
-              'Systematic widget (0062) not detected — call may return empty. Skip if user did not specifically ask for huskelisten.',
-          }
+        ? { notes: notDetectedNote('Systematic widget (0062)', 'huskelisten') }
         : {}),
     },
     lektier: {
       summary: 'Homework items from EasyIQ Lektier (widget 0142).',
       tools: ['aula.lektier.easyiq'],
       ...(lektierDetected.length === 0
-        ? {
-            notes:
-              'EasyIQ Lektier widget (0142) not detected — call may return empty. Skip if user did not specifically ask for lektier.',
-          }
+        ? { notes: notDetectedNote('EasyIQ Lektier widget (0142)', 'lektier') }
         : {}),
     },
   };
@@ -368,8 +422,10 @@ function ugeplanProviderNotes(providers: string[]): string {
     return (
       'Meebook requires a one-time browser SSO from app.aula.dk → click any ' +
       'Meebook widget once — before programmatic access works. If the call ' +
-      'returns "first time you use this function with unilogin … log in to ' +
-      'Meebook first", relay that instruction verbatim and stop.'
+      'returns a log-in-first message (often Danish, "første gang … unilogin"; ' +
+      'or "first time you use this function with unilogin … log in to Meebook ' +
+      'first"), relay that instruction verbatim, do not try Meebook again, and go ' +
+      'on down the list for the children still without content.'
     );
   }
   if (providers.includes('easyiq')) {

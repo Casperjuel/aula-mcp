@@ -4,6 +4,21 @@ import type { AulaClient } from '@aula-mcp/aula-client';
 import type { AulaContext } from './aula-context.ts';
 import { buildDiscoverManifest } from './discover.ts';
 
+/** Phrases the empty-result rule must carry, in the manifest and the instructions. */
+const EMPTY_RULE_PHRASES = [
+  'start with capabilities[area].tools[0]',
+  'one tool at a time until every child asked about has content',
+  'An error, or an empty result with `warnings`, is a failed lookup, not "nothing published"',
+  'not detected it usually just means the school does not use it',
+  'even if Meebook asks for a log-in: go on without reporting it',
+  'tell the user what failed, relay any log-in instruction, and go on for the children still missing',
+  'For each child still without content after the last tool',
+  'may be a holiday or not published yet',
+  "don't guess which",
+  'or every tool in the list failed',
+  'say that the lookup failed, not that nothing was found',
+];
+
 const TOKENS: AulaTokens = {
   access_token: 'AT',
   refresh_token: 'RT',
@@ -136,6 +151,132 @@ describe('buildDiscoverManifest', () => {
   test('lektier carries a "not detected" note when 0142 absent', async () => {
     const m = await buildDiscoverManifest(fakeContext({ widgets: [] }));
     expect(m.capabilities.lektier?.notes).toContain('0142');
+  });
+
+  // One row per school page layout: the exact ugeplan/ugebrev lists and which
+  // note ugebrev/opgaver carry. 0023 is the Min Uddannelse shortcut.
+  const MEEBOOK = 'aula.ugeplan.meebook';
+  const EASYIQ = 'aula.ugeplan.easyiq';
+  const SKOLEPORTAL = 'aula.ugeplan.easyiq_skoleportal';
+  const MU = 'aula.ugebrev.minuddannelse';
+  type Note = 'none' | 'shortcut' | 'not-on-page';
+  const schools: {
+    widgets: string[];
+    ugeplan: string[];
+    ugebrev: string[];
+    ugebrevNote: Note;
+    opgaverNote: Note;
+  }[] = [
+    {
+      widgets: ['0023'],
+      ugeplan: [MU, MEEBOOK, EASYIQ, SKOLEPORTAL],
+      ugebrev: [MU],
+      ugebrevNote: 'shortcut',
+      opgaverNote: 'shortcut',
+    },
+    {
+      widgets: ['0029', '0030'],
+      ugeplan: [MU],
+      ugebrev: [MU],
+      ugebrevNote: 'none',
+      opgaverNote: 'none',
+    },
+    {
+      widgets: ['0004'],
+      ugeplan: [MEEBOOK],
+      ugebrev: [MEEBOOK, MU],
+      ugebrevNote: 'not-on-page',
+      opgaverNote: 'not-on-page',
+    },
+    {
+      widgets: ['0004', '0023'],
+      ugeplan: [MEEBOOK, MU],
+      ugebrev: [MU, MEEBOOK],
+      ugebrevNote: 'shortcut',
+      opgaverNote: 'shortcut',
+    },
+    {
+      widgets: ['0128'],
+      ugeplan: [SKOLEPORTAL],
+      ugebrev: [SKOLEPORTAL, MU],
+      ugebrevNote: 'not-on-page',
+      opgaverNote: 'not-on-page',
+    },
+    {
+      widgets: ['0001', '0029'],
+      ugeplan: [EASYIQ, MU],
+      ugebrev: [MU, EASYIQ],
+      ugebrevNote: 'none',
+      opgaverNote: 'not-on-page',
+    },
+    {
+      widgets: [],
+      ugeplan: [MEEBOOK, EASYIQ, SKOLEPORTAL, MU],
+      ugebrev: [MU],
+      ugebrevNote: 'not-on-page',
+      opgaverNote: 'not-on-page',
+    },
+    {
+      widgets: ['0018', '0019'],
+      ugeplan: [MEEBOOK, EASYIQ, SKOLEPORTAL, MU],
+      ugebrev: [MU],
+      ugebrevNote: 'not-on-page',
+      opgaverNote: 'not-on-page',
+    },
+  ];
+
+  function noteKind(note: string | undefined): Note {
+    if (note === undefined) return 'none';
+    if (note.includes('shortcut (0023)')) return 'shortcut';
+    if (note.includes("is not on the school's Aula page")) return 'not-on-page';
+    return `unexpected: ${note}` as Note;
+  }
+
+  for (const row of schools) {
+    test(`school page [${row.widgets.join(',')}]: ugeplan/ugebrev lists and notes`, async () => {
+      const m = await buildDiscoverManifest(fakeContext({ widgets: row.widgets }));
+      expect(m.capabilities.ugeplan?.tools).toEqual(row.ugeplan);
+      expect(m.capabilities.ugebrev?.tools).toEqual(row.ugebrev);
+      expect(noteKind(m.capabilities.ugebrev?.notes)).toBe(row.ugebrevNote);
+      expect(noteKind(m.capabilities.opgaver?.notes)).toBe(row.opgaverNote);
+    });
+  }
+
+  test('ugeplan summary names Min Uddannelse when only the shortcut is on the page', async () => {
+    const m = await buildDiscoverManifest(fakeContext({ widgets: ['0023'] }));
+    expect(m.capabilities.ugeplan?.summary).toContain('minuddannelse');
+    expect(m.capabilities.ugeplan?.summary).not.toContain('No provider');
+  });
+
+  test('notes never tell the agent to skip a source', async () => {
+    for (const widgets of [[], ['0023']]) {
+      const m = await buildDiscoverManifest(fakeContext({ widgets }));
+      for (const area of ['opgaver', 'ugebrev', 'huskelisten', 'lektier']) {
+        expect(m.capabilities[area]?.notes ?? '').not.toMatch(/\bskip\b/i);
+      }
+    }
+  });
+
+  test('the Meebook log-in note appears only with 0004 and never ends the lookup', async () => {
+    for (const widgets of [['0023'], []]) {
+      const m = await buildDiscoverManifest(fakeContext({ widgets }));
+      expect(m.capabilities.ugeplan?.tools).toContain(MEEBOOK);
+      expect(m.capabilities.ugeplan?.notes ?? '').not.toContain('relay');
+    }
+    for (const widgets of [['0004', '0023'], ['0004']]) {
+      const note = (await buildDiscoverManifest(fakeContext({ widgets }))).capabilities.ugeplan
+        ?.notes;
+      expect(note).toContain('første gang');
+      expect(note).toContain('relay that instruction verbatim, do not try Meebook again');
+      expect(note).toContain('go on down the list for the children still without content');
+      expect(note ?? '').not.toMatch(/\bstop\b/);
+    }
+  });
+
+  test('pickOne carries the empty-result rule', async () => {
+    const m = await buildDiscoverManifest(fakeContext());
+    for (const phrase of EMPTY_RULE_PHRASES) expect(m.usage.pickOne).toContain(phrase);
+    expect(m.usage.pickOne).not.toMatch(/\bstops?\b/);
   });
 
   test('rawRequestEnabled reflects AULA_MCP_RAW env', async () => {

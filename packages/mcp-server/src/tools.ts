@@ -1372,7 +1372,9 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       title: 'EasyIQ SkolePortal weekly plan',
       description:
         'Weekly plan from EasyIQ SkolePortal (widget 0128) — a different EasyIQ product than ' +
-        '`aula.ugeplan.easyiq` (widget 0001). Use when discover.detectedWidgets contains "0128".',
+        '`aula.ugeplan.easyiq` (widget 0001). Use when discover.detectedWidgets contains "0128" ' +
+        '(what the school has put on its Aula page), the user asks for this source, or it is next ' +
+        'in the ugeplan tools list.',
       inputSchema: integrationContextShape,
     },
     async (args) => {
@@ -1388,7 +1390,8 @@ export function registerTools(server: McpServer, context: AulaContext): void {
       description:
         'Homework items from EasyIQ Lektier (widget 0142) — same vendor as ' +
         '`aula.ugeplan.easyiq_skoleportal` but a separate "Lektier" product. ' +
-        'Use when discover.detectedWidgets contains "0142".',
+        'Use when discover.detectedWidgets contains "0142" (what the school has put on its Aula page) ' +
+        'or the user asks for lektier.',
       inputSchema: integrationContextShape,
     },
     async (args) => {

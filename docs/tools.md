@@ -35,7 +35,7 @@ Form:
 }
 ```
 
-`capabilities[area].tools[0]` er altid det rigtige tool at kalde — når en skoles widgets detekteres, listes kun den matchende vendor, så agenten ikke famler ud over flere providers. Det inline `usage`-blok fortæller agenten hvordan den skal opføre sig (cache manifestet, fuzzy-match børnenavne, default til Europe/Copenhagen, svar på brugerens sprog).
+`capabilities[area].tools[0]` er det første tool at kalde; agenten går videre i samme liste, ét tool ad gangen, indtil hvert barn, der spørges om, har indhold. Listerne bærer rækkefølgen: detekterede leverandører først, og Min Uddannelse-genvejen (0023) tæller som ugebrev og opgaver. `detectedWidgets` viser, hvad skolen har lagt på sin Aula-side, ikke hvad en leverandør kan levere; listen læses ved hvert `aula.discover`-kald. Er alt tomt, siger agenten, at der ikke blev fundet noget for ugen (ferie eller ikke udgivet endnu), uden at gætte på hvilket. Det inline `usage`-blok fortæller agenten hvordan den skal opføre sig (cache manifestet, fuzzy-match børnenavne, default til Europe/Copenhagen, svar på brugerens sprog).
 
 ## Følsomme beskeder
 

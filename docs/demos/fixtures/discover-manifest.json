@@ -56,7 +56,7 @@
   "usage": {
     "cache": "Reuse this manifest for the rest of the session.",
     "nameResolution": "Match kid names from the user prompt against children[].name (case-insensitive, partial). Use child.id for childIds, child.userId for profileIds.",
-    "pickOne": "For each capability, call only tools[0] — that is the provider this user has.",
+    "pickOne": "Start with tools[0] and go down the same list one tool at a time until every child asked about has content.",
     "timeWindows": "denne uge → this_week, næste uge → next_week, i dag → today, i morgen → tomorrow.",
     "language": "Reply in the user's language."
   }
