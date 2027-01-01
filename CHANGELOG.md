@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.1](https://github.com/Casperjuel/aula-mcp/compare/v1.9.0...v1.9.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **aula-client:** set the profile context before presence GETs ([#194](https://github.com/Casperjuel/aula-mcp/issues/194)) ([97b26bd](https://github.com/Casperjuel/aula-mcp/commit/97b26bd47afa55cc8f6c864d99abfa69c881fa42))
+
 ## [1.9.0](https://github.com/Casperjuel/aula-mcp/compare/v1.8.1...v1.9.0) (2026-12-08)
 
 
