@@ -303,6 +303,7 @@ describe('MinUddannelseClient.getOpgaver', () => {
     const login = http.requested[2];
     expect(login?.url).toStartWith(`${opgaveUrl}?`);
     expect(login?.url).toContain('userProfile=guardian');
+    expect(login?.url).toContain('currentWeekNumber=2026-W19');
     expect(login?.headers?.authorization).toBe('Bearer TKN-1');
     // The widget token only goes to the redirect link, never onto www.minuddannelse.net.
     for (const r of [http.requested[1], ...http.requested.slice(3)]) {
