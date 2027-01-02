@@ -231,6 +231,7 @@ export class MinUddannelseClient {
     const params = new URLSearchParams({
       assuranceLevel: '2',
       childFilter,
+      currentWeekNumber: ctx.isoWeek,
       isMobileApp: 'false',
       placement: 'narrow',
       sessionUUID: ctx.guardianId,
